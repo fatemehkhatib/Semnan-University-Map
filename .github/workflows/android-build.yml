@@ -1,0 +1,87 @@
+name: Android debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '*.html'
+      - 'package*.json'
+      - 'capacitor.config.json'
+      - 'scripts/**'
+      - '.github/workflows/android-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK packages for Capacitor 7
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+      - name: Build local WebView assets
+        run: npm run build
+      - name: Generate and sync Android project
+        run: |
+          npm run android:prepare
+          test -s android/gradlew
+          test -s android/gradle/wrapper/gradle-wrapper.jar
+          chmod +x android/gradlew
+          grep -q '@capacitor/geolocation' android/app/src/main/assets/capacitor.plugins.json
+      - name: Assemble debug APK with generated Gradle wrapper
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+      - name: Validate APK, application ID, permissions and embedded assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find android/app/build/outputs -type f -path '*/debug/*.apk')
+          [[ ${#apks[@]} -eq 1 ]]
+          apk="${apks[0]}"
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='ir.ac.semnan.campusnavigator'" "$RUNNER_TEMP/badging.txt"
+          grep -F 'مسیریاب سهبعدی دانشگاه سمنان' "$RUNNER_TEMP/badging.txt"
+          "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
+          for permission in INTERNET ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION; do
+            grep -F "android.permission.$permission" "$RUNNER_TEMP/permissions.txt"
+          done
+          unzip -tq "$apk"
+          for asset in index.html elements-library.html three.min.js OrbitControls.js location.js android.css font.css; do
+            unzip -p "$apk" "assets/public/$asset" > "$RUNNER_TEMP/$asset"
+            test -s "$RUNNER_TEMP/$asset"
+          done
+          cp "$apk" SemnanCampusNavigator-debug.apk
+          sha256sum SemnanCampusNavigator-debug.apk >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload signed debug APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: SemnanCampusNavigator-debug-apk
+          path: SemnanCampusNavigator-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior: none; }
+button, select, summary { touch-action: manipulation; }
+#gl-canvas { touch-action: none; }
+#sidebar, #walk-hud { overscroll-behavior: contain; }
+@media (pointer: coarse) {
+  #sidebar button, #walk-hud button { min-height: 44px; }
+}

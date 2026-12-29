@@ -1,0 +1,9 @@
+{
+  "appId": "ir.ac.semnan.campusnavigator",
+  "appName": "مسیریاب سهبعدی دانشگاه سمنان",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "server": { "androidScheme": "https" }
+}
