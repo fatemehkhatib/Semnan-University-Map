@@ -488,6 +488,7 @@
 
     <!-- Scrollable POI List -->
     <div id="poi-list" class="flex-1 overflow-y-auto scroll-area p-2 space-y-1"></div>
+    <footer class="p-2 text-center text-xs"><a id="boundary-credit" dir="ltr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></footer>
   </aside>
   <button id="manual-cancel" hidden>مبدأ را روی نقشه بزنید • لغو ×</button>
 
@@ -806,6 +807,7 @@
       g.add(bulbGroup);
       g.userData.subFloat = bulbGroup;
       g.userData.subBaseY = 0.98;
+      g.userData.animateDetail = t => { glassMat.emissiveIntensity=0.56+0.22*Math.sin(t*1.7); };
       return g;
     }
 
@@ -858,6 +860,7 @@
       book.add(ribbon);
 
       g.add(book);
+      g.userData.animateDetail = t => { ribbon.rotation.z=0.075*Math.sin(1.6*t); };
       return g;
     }
 
@@ -905,6 +908,7 @@
       uprightCoin.castShadow = true;
       g.add(uprightCoin);
 
+      g.userData.animateDetail = t => { uprightCoin.rotation.y=0.32*Math.sin(1.2*t); };
       return g;
     }
 
@@ -942,6 +946,7 @@
       crescentBack.rotation.z = -0.25;
       g.add(crescentBack);
 
+      g.userData.animateDetail = t => { redMat.emissiveIntensity=0.31+0.34*Math.pow(Math.max(0,Math.sin(t*2.7)),6); };
       return g;
     }
 
@@ -993,6 +998,7 @@
       spoon.rotation.z = 0.22;
       g.add(spoon);
 
+      g.userData.animateDetail = t => { const sway=0.038*Math.sin(1.7*t); fork.rotation.z=-0.22+sway; spoon.rotation.z=0.22-sway; };
       return g;
     }
 
@@ -1028,6 +1034,8 @@
       techRing.position.set(0, 1.0, 0);
       g.add(techRing);
 
+      const dotY=dot.position.y;
+      g.userData.animateDetail = t => { dot.position.y=dotY+0.045*Math.sin(t*2); techRing.rotation.y=0.16*Math.sin(t); };
       return g;
     }
 
@@ -1073,6 +1081,7 @@
       b2Group.add(tape2Side);
 
       g.add(b2Group);
+      g.userData.animateDetail = t => { labelMat.color.setScalar(0.90+0.09*Math.sin(t*1.5)); };
       return g;
     }
 
@@ -1122,9 +1131,11 @@
       [[0, 0.2, 0.12], [0.18, 0.08, 0.14], [-0.16, 0.1, 0.12]].forEach(([px, py, pz]) => {
         const patch = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), patchMat);
         patch.position.set(0.18 + px, 0.48 + py, 0.36 + pz);
-        g.add(patch);
+        patch.position.sub(ball.position);
+        ball.add(patch);
       });
 
+      g.userData.animateDetail = t => { const shift=0.095*Math.sin(t*1.42); ball.position.x=0.18+shift; ball.rotation.z=-shift/0.24; };
       return g;
     }
 
@@ -1179,6 +1190,7 @@
       sun.position.set(-0.55, 1.38, -0.25);
       g.add(sun);
 
+      g.userData.animateDetail = t => { sun.position.y=1.38+0.06*Math.sin(t*0.8); sunMat.emissiveIntensity=0.52+0.14*Math.sin(t*0.8); };
       return g;
     }
 
@@ -1236,6 +1248,7 @@
       g.add(wingGroup);
       g.userData.subFloat = wingGroup;
       g.userData.subBaseY = 1.24;
+      g.userData.animateDetail = t => { wingGroup.position.y=1.24+0.046*Math.sin(t*1.4); wingGroup.rotation.z=0.28+0.06*Math.sin(t*1.4); };
       return g;
     }
 
@@ -1275,6 +1288,9 @@
       flag.position.set(0.24, 0.08, -0.15);
       flag.rotation.y = -0.35;
       g.add(flag);
+      for (const piece of scaleGroup.children) piece.userData.balanceY=piece.position.y;
+      g.userData.animateDetail = t => { const angle=0.055*Math.sin(t*1.25); beam.rotation.z=angle;
+        for (const piece of scaleGroup.children) if (piece.position.x) piece.position.y=piece.userData.balanceY+piece.position.x*Math.sin(angle); };
       return g;
     }
 
@@ -1320,6 +1336,7 @@
       g.add(globeGroup);
       g.userData.subFloat = globeGroup;
       g.userData.subBaseY = 1.18;
+      g.userData.animateDetail = t => { globeGroup.rotation.y=t*0.32; };
       return g;
     }
 
@@ -1363,11 +1380,14 @@
       laptop.rotation.y = 0.3;
       g.add(laptop);
 
+      const bars=[];
       [0.14, 0.24, 0.36].forEach((h, i) => {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.1), tieMat);
         bar.position.set(0.28 + i * 0.14, 0.67 + h / 2, 0.22);
+        bars.push({bar,h});
         g.add(bar);
       });
+      g.userData.animateDetail = t => { bars.forEach(({bar,h},i)=>{bar.scale.y=0.88+0.18*Math.sin(t*1.6+i);bar.position.y=0.67+h*bar.scale.y/2;}); };
       return g;
     }
 
@@ -1415,6 +1435,8 @@
       g.add(bubbleGroup);
       g.userData.subFloat = bubbleGroup;
       g.userData.subBaseY = 1.4;
+      g.userData.animateDetail = t => { bubbleGroup.position.y=1.4+0.04*Math.sin(t*2);
+        for (let i=1;i<bubbleGroup.children.length;i++) bubbleGroup.children[i].scale.setScalar(1+0.23*Math.sin(3*t-i)); };
       return g;
     }
 
@@ -1443,6 +1465,7 @@
         og.add(e2);
         g.add(og);
       });
+      g.userData.animateDetail = t => { for (const orbit of g.children) if (orbit.isGroup) orbit.rotation.z=t*0.64; };
       return g;
     }
 
@@ -1487,6 +1510,7 @@
         tip.position.set(x, 1.56, 0);
         g.add(tip);
       });
+      g.userData.animateDetail = t => { goldMat.emissiveIntensity=0.29+0.14*Math.sin(0.84*t); };
       return g;
     }
 
@@ -1534,6 +1558,7 @@
         tulip.add(p);
       }
       g.add(tulip);
+      g.userData.animateDetail = t => { tulip.rotation.z=0.065*Math.sin(t*1.35); };
       return g;
     }
 
@@ -1583,6 +1608,7 @@
       g.add(atomGroup);
       g.userData.subFloat = atomGroup;
       g.userData.subBaseY = 1.12;
+      g.userData.animateDetail = t => { atomGroup.rotation.y=0.8*t; atomGroup.position.y=1.12+0.044*Math.sin(t*1.8); };
       return g;
     }
 
@@ -1609,11 +1635,13 @@
       [[0, 1.38, 0, 0.12], [-0.22, 1.56, 0.1, 0.08], [0.18, 1.66, -0.08, 0.095]].forEach(([bx, by, bz, br]) => {
         const b = new THREE.Mesh(new THREE.SphereGeometry(br, 12, 12), bubbleMat);
         b.position.set(bx, by, bz);
+        b.userData.restY=by;
         bubblesGroup.add(b);
       });
       g.add(bubblesGroup);
       g.userData.subFloat = bubblesGroup;
       g.userData.subBaseY = 0;
+      g.userData.animateDetail = t => { bubblesGroup.children.forEach((b,i)=>{const a=t*2.2+i*2;b.position.y=b.userData.restY+0.065*Math.sin(a);b.scale.setScalar(0.9+0.15*Math.cos(a));}); };
       return g;
     }
 
@@ -1640,6 +1668,7 @@
       card.rotation.y = -0.25;
       card.castShadow = true;
       g.add(card);
+      g.userData.animateDetail = t => { ringMat.emissiveIntensity=0.45+0.23*Math.sin(t*2.2);card.position.y=1.08+0.038*Math.sin(t*1.1); };
       return g;
     }
 
@@ -1671,6 +1700,7 @@
         bg.add(pages);
         g.add(bg);
       });
+      g.userData.animateDetail = t => { const topBook=g.children[2]; topBook.rotation.y=0.18+0.055*Math.sin(t*0.95); };
       return g;
     }
 
@@ -1699,6 +1729,7 @@
           g.add(tri);
         });
       });
+      g.userData.animateDetail = t => { triMat.emissiveIntensity=0.32+0.2*Math.sin(t*1.12); };
       return g;
     }
 
@@ -1731,6 +1762,7 @@
       proBase.position.set(0, 0.46, 0);
       proBase.rotation.y = -0.15;
       g.add(proBase);
+      g.userData.animateDetail = t => { proArc.rotation.z=0.075*Math.sin(1.45*t);proBase.rotation.z=proArc.rotation.z; };
       return g;
     }
 
@@ -1780,6 +1812,7 @@
       cNose.position.set(0, 0.6, 0.21);
       cat.add(cNose);
       g.add(cat);
+      g.userData.animateDetail = t => { dog.rotation.y=0.115*Math.sin(t*1.25); cat.rotation.y=-0.095*Math.sin(t*1.25+1.3); };
       return g;
     }
 
@@ -1817,6 +1850,8 @@
       g.add(spark);
       g.userData.subFloat = spark;
       g.userData.subBaseY = 1.28;
+      g.userData.animateDetail = t => { const meet=Math.pow((1+Math.sin(2*t))*0.5,4);
+        hand2.rotation.z=0.29+0.095*meet;hand1.rotation.z=-hand2.rotation.z;spark.scale.setScalar(0.76+meet*0.36); };
       return g;
     }
 
@@ -2070,6 +2105,7 @@
 
       g.userData.subFloat = ball;
       g.userData.subBaseY = 1.28;
+      g.userData.animateDetail = t => { ball.position.y=1.28+0.115*Math.abs(Math.sin(t*1.9));ball.rotation.z=t*0.34; };
       return g;
     }
 
@@ -2102,6 +2138,7 @@
         w.position.set(0, wy, 0);
         g.add(w);
       });
+      g.userData.animateDetail = t => { winMat.emissiveIntensity=0.36+0.24*Math.sin(t*0.85); };
       return g;
     }
 
@@ -2173,6 +2210,7 @@
       c3.position.y = 1.38;
       c3.castShadow = true;
       g.add(c3);
+      g.userData.animateDetail = t => { const wind=0.04*Math.sin(t*1.6); c1.position.x=wind*0.25;c2.position.x=wind*0.6;c3.position.x=wind; };
       return g;
     }
 
@@ -2197,6 +2235,7 @@
       heart.position.y = 0.92;
       heart.castShadow = true;
       g.add(heart);
+      g.userData.animateDetail = t => { heart.scale.setScalar(0.95+0.038*Math.pow(Math.max(0,Math.sin(t*3.4)),4)); };
       return g;
     }
 
@@ -2234,6 +2273,7 @@
 
       g.userData.subFloat = flame;
       g.userData.subBaseY = 1.38;
+      g.userData.animateDetail = t => { flame.scale.y=1+0.12*Math.sin(t*5)+0.06*Math.sin(t*7.3);flame.rotation.z=0.07*Math.sin(t*4.4); };
       return g;
     }
 
@@ -2419,19 +2459,56 @@
         return {x,z,t,d:Math.hypot(x-p.x,z-p.z)};
       }
 
+      // Provisional campus extent in the map's 10 m units, aligned with the
+      // entrance corridors. This is a display/access filter, not a surveyed lot.
+      function campusClearance({x,z}) {
+        const along=x-0.60*z, across=z+0.62*x;
+        return Math.min((along+62)/1.1662,(69-along)/1.1662,
+          (across+63)/1.1767,(51.6-across)/1.1767);
+      }
+      function isInsideCampus(lat,lng) {
+        return campusClearance(latLngToXZ(lat,lng))>=0;
+      }
+      // Two short, existing campus-side frontage links join the main gate
+      // to the two service branches. Do not retain the through carriageway.
+      const gateAccess = [433,39].map(i=>[GRAPH_NODES[40],GRAPH_NODES[i]]);
+      const samePoint = (a,b)=>a[0]===b[0] && a[1]===b[1];
+      function campusSegment(a,b,hw) {
+        if (!isInsideCampus(...a) || !isInsideCampus(...b)) return false;
+        // Stop at the dormitory footpath. The source and simplified graph
+        // place the far end of this service spur at different roundabout nodes.
+        if (hw==='service' && (samePoint(a,GRAPH_NODES[137]) || samePoint(b,GRAPH_NODES[137]))) return false;
+        if (hw==='tertiary') return gateAccess.some(([u,v])=>
+          (samePoint(u,a)&&samePoint(v,b)) || (samePoint(u,b)&&samePoint(v,a)));
+        return hw==='service' || hw==='footway' || hw==='unclassified';
+      }
+      // Split ways at omitted edges to prevent drawing shortcuts across gaps.
+      const campusWays=[];
+      for (const {coords,highway} of OSM_WAYS) {
+        let run=null;
+        for (let i=1;i<coords.length;i++) {
+          const a=coords[i-1], b=coords[i];
+          if (!campusSegment(a,b,highway)) { run=null; continue; }
+          if (!run) {
+            run=[a];
+            campusWays.push({coords:run,highway});
+          }
+          run.push(b);
+        }
+      }
       const roadSegsXZ = [];
-      for (const way of OSM_WAYS) {
+      for (const way of campusWays) {
         const pts = way.coords.map(c => latLngToXZ(...c));
         for (let i=1; i<pts.length; i++) roadSegsXZ.push({a:pts[i-1], b:pts[i], width:roadWidth(way.highway)});
       }
       const POI_POS_XZ = {};
       // Project a conservative box through the initial overview camera.
       // Its overlap is independent of viewport aspect ratio.
-      function overviewBox(q,r,height) {
+      function overviewBox(q,r,height,view=camera) {
         const box = new THREE.Box2();
         for (const x of [q.x-r,q.x+r]) for (const z of [q.z-r,q.z+r]) {
           for (const y of [0,height+0.04]) {
-            const v = new THREE.Vector3(x,y,z).project(camera);
+            const v = new THREE.Vector3(x,y,z).project(view);
             box.expandByPoint(new THREE.Vector2(v.x,v.y));
           }
         }
@@ -2460,7 +2537,7 @@
           for (let i=0; i<samples; i++) {
             const angle = 2*Math.PI*i/samples;
             const q = {x:anchor.x+offset*Math.cos(angle),z:anchor.z+offset*Math.sin(angle)};
-            let r = 1.85;
+            let r = Math.min(1.85,campusClearance(q)-0.12);
             for (const s of nearby) r = Math.min(r,projectSegment(q,s.a,s.b).d-s.width-0.18);
             for (const o of others) r = Math.min(r,Math.hypot(q.x-o.x,q.z-o.z)-o.r-0.42);
             for (; r>=1.12; r-=0.08) {
@@ -2490,11 +2567,21 @@
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.2, 2000);
-      const OVERVIEW_POS = new THREE.Vector3(0, 128, 138);
-      const OVERVIEW_TARGET = new THREE.Vector3(0, 0, 4);
+      const campusBox=new THREE.Box3();
+      for (const {a,b} of roadSegsXZ) {
+        for (const p of [a,b]) campusBox.expandByPoint(new THREE.Vector3(p.x,0,p.z));
+      }
+      for (const poi of POIS) {
+        const p=latLngToXZ(poi.lat,poi.lng);
+        campusBox.expandByPoint(new THREE.Vector3(p.x,3,p.z));
+      }
+      const OVERVIEW_TARGET=campusBox.getCenter(new THREE.Vector3());
+      const OVERVIEW_POS=OVERVIEW_TARGET.clone().add(new THREE.Vector3(0,148,104));
+      let campusView=true;
       camera.position.copy(OVERVIEW_POS);
       camera.lookAt(OVERVIEW_TARGET);
       camera.updateMatrixWorld();
+      const placementCamera=camera.clone();
       renderer.localClippingEnabled = true;
 
       const controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -2503,7 +2590,7 @@
       controls.dampingFactor = 0.07;
       controls.maxPolarAngle = Math.PI / 2 - 0.06;
       controls.minDistance = 5;
-      controls.maxDistance = 420;
+      controls.maxDistance = 270;
 
       const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.9);
       scene.add(hemiLight);
@@ -2547,7 +2634,7 @@
       ground.position.y = -0.1;
       scene.add(ground);
 
-      // Static Double Parallel Lines for ALL Exact OSM_WAYS (no road animations)
+      // Only campus segments participate in rendering and marker clearance.
       const roadsGroup = new THREE.Group();
       scene.add(roadsGroup);
 
@@ -2557,7 +2644,7 @@
       // Batch ribbons and their independent border segments once for both themes.
       function buildDoubleLineRoads() {
         const quadPositions=[], shoulders=[], trunks=[];
-        OSM_WAYS.forEach(w => {
+        campusWays.forEach(w => {
           if (!w.coords || w.coords.length < 2) return;
           const isTrunk = w.highway === 'trunk' || w.highway === 'trunk_link';
           const halfW = roadWidth(w.highway);
@@ -2723,14 +2810,6 @@
           emissive: opts.emissive !== undefined ? opts.emissive : 0x000000,
           emissiveIntensity: opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : 0
         });
-      }
-
-      function addPart(parent, geo, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
-        const m = new THREE.Mesh(geo, material);
-        m.position.set(x, y, z);
-        m.rotation.set(rx, ry, rz);
-        parent.add(m);
-        return m;
       }
 
       // Create All 47 POIs with glowing pedestals & RTL Labels
@@ -2907,7 +2986,7 @@
         renderPoiList();
         document.getElementById('inspect-card').classList.remove('show');
         poiObjects.forEach(o => o.labelEl.classList.remove('highlighted'));
-        tweenCamera(OVERVIEW_POS, OVERVIEW_TARGET, 700);
+        frameCampus();
       }
 
       document.getElementById('overview-btn').addEventListener('click', () => {
@@ -2995,6 +3074,7 @@
         menu.hidden = open || placing || walkState.active;
         menu.setAttribute('aria-expanded',String(open));
         if (routeView && !walkState.active && !placing) frameRoutes();
+        else if (campusView && !placing) frameCampus();
       }
       function expandSheet(expand) {
         sidebar.classList.toggle('expanded',expand);
@@ -3004,11 +3084,12 @@
       sheetSize.onclick = () => {
         expandSheet(!sidebar.classList.contains('expanded'));
         if (routeView) frameRoutes();
+        else if (campusView) frameCampus();
       };
       document.getElementById('sidebar-close').onclick = () => { setPanel(false); menu.focus(); };
       menu.onclick = () => { setPanel(true); document.getElementById('sidebar-close').focus(); };
       menu.hidden = true;
-      controls.addEventListener('start',()=>{ camTween=null; });
+      controls.addEventListener('start',()=>{ camTween=null; campusView=false; });
 
       // =========================================================================
       // Routing policy only. These factors express preference, not verified access.
@@ -3030,7 +3111,7 @@
         }
         for (const [u,v,length,name,hw] of GRAPH_EDGES) {
           if (!walkingFactors.has(hw) || !(length>0) || u===v ||
-              !isInsideCampus(...GRAPH_NODES[u]) || !isInsideCampus(...GRAPH_NODES[v])) continue;
+              !campusSegment(GRAPH_NODES[u],GRAPH_NODES[v],hw)) continue;
           const key = edgeKey(u,v);
           if (edges.has(key)) continue;
           edges.set(key,{u,v,length,hw,a:points[u],b:points[v]});
@@ -3237,7 +3318,8 @@
       function resetRouteView() {
         routeView = false;
         camera.clearViewOffset();
-        controls.maxDistance = 420;
+        campusView=false;
+        controls.maxDistance = 270;
       }
 
       // Center the projection on unobstructed map space, preserving picking rays.
@@ -3255,6 +3337,22 @@
         const top=Math.min(62,bottom*0.3);
         camera.setViewOffset(w,h,(w-right-left)/2,(h-bottom-top)/2,w,h);
         return {width:Math.max(32,right-left-44),height:Math.max(32,bottom-top-44)};
+      }
+      function frameCampus(immediate=false) {
+        campusView=true;
+        const {width,height}=usableMap();
+        const size=campusBox.getSize(new THREE.Vector3());
+        const direction=OVERVIEW_POS.clone().sub(OVERVIEW_TARGET).normalize();
+        const focal=window.innerHeight/(2*Math.tan(camera.fov*Math.PI/360));
+        const depth=(size.z+12)*direction.z/2+4;
+        const distance=depth+focal*Math.max((size.x+12)/width,((size.z+12)*direction.y+7)/height);
+        controls.maxDistance=Math.max(270,distance*1.12);
+        const pos=direction.multiplyScalar(distance).add(OVERVIEW_TARGET);
+        if (immediate) {
+          camera.position.copy(pos);
+          controls.target.copy(OVERVIEW_TARGET);
+          controls.update();
+        } else tweenCamera(pos,OVERVIEW_TARGET,580);
       }
 
       function frameRoutes() {
@@ -3279,7 +3377,8 @@
         const focal=window.innerHeight/(2*Math.tan(camera.fov*Math.PI/360));
         const distance=Math.max(16,half.z*tilt+half.y*up+focal*Math.max(
           2*(half.x+2)/area.width,2*(up*half.z+tilt*half.y+2)/area.height));
-        controls.maxDistance=Math.max(420,distance+10);
+        campusView=false;
+        controls.maxDistance=Math.max(270,distance+10);
         tweenCamera(look.clone().add(new THREE.Vector3(0,up*distance,tilt*distance)),look,520);
       }
       function clearRoutes() {
@@ -3293,7 +3392,7 @@
           avatarGroup.position.set(q.x,0,q.z);
           avatarGroup.rotation.y = 0;
           beaconRing.position.y = 0.045;
-          legL.rotation.x = legR.rotation.x = armL.rotation.x = armR.rotation.x = 0;
+          walker.pose(0,0);
         }
         gpsMarkerGroup.visible = originSel.value === 'GPS_USER' && gpsUserState.hasFix;
         currentRoutes = [];
@@ -3524,22 +3623,229 @@
       // =========================================================================
       // GPS Origin & Semnan University Campus Boundary Validation
       // =========================================================================
-      const CAMPUS_BOUNDS = {
-        minLat: 35.5950,
-        maxLat: 35.6100,
-        minLng: 53.4270,
-        maxLng: 53.4450
-      };
-
-      function isInsideCampus(lat, lng) {
-        return (
-          lat >= CAMPUS_BOUNDS.minLat &&
-          lat <= CAMPUS_BOUNDS.maxLat &&
-          lng >= CAMPUS_BOUNDS.minLng &&
-          lng <= CAMPUS_BOUNDS.maxLng
-        );
-      }
       const walkingNetwork = prepareWalkingNetwork();
+      // The display filter above is NOT a perimeter. Only use the closed
+      // Semnan University way, with complete ordered coordinates, for masonry.
+      const campusWayId=445421121;
+      let perimeterWall=null;
+      function readUniversityRing(data) {
+        const way=data.elements.find(e=>e.type==='way' && e.id===campusWayId);
+        if (way?.tags?.amenity!=='university' || !Array.isArray(way.nodes) ||
+            way.nodes.length<5 || way.nodes.length>1500 || way.nodes[0]!==way.nodes[way.nodes.length-1])
+          throw Error('Missing or open university boundary');
+        const lookup=new Map(data.elements.filter(e=>e.type==='node').map(n=>[n.id,n]));
+        const ring=way.nodes.slice(0,-1).map(id=>{
+          const p=lookup.get(id);
+          if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon)) throw Error('Missing boundary node');
+          const q=latLngToXZ(p.lat,p.lon);
+          if (Math.hypot(q.x,q.z)>250) throw Error('Boundary outside campus vicinity');
+          return q;
+        });
+        function side(a,b,p) { return (b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x); }
+        function inside(p) {
+          let result=false;
+          for (let i=0,j=ring.length-1;i<ring.length;j=i++) {
+            const a=ring[i], b=ring[j];
+            if ((a.z>p.z)!==(b.z>p.z) && p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x) result=!result;
+          }
+          return result;
+        }
+        if (!inside({x:0,z:0}) || POIS.filter(p=>inside(latLngToXZ(p.lat,p.lng))).length<POIS.length*0.9)
+          throw Error('University outline does not match the main campus');
+        const edges=ring.map((a,i)=>({a,b:ring[(i+1)%ring.length]}));
+        for (let i=0;i<edges.length;i++) {
+          const {a,b}=edges[i];
+          if (Math.hypot(a.x-b.x,a.z-b.z)<0.04) throw Error('Degenerate boundary edge');
+          for (let j=i+2;j<edges.length;j++) {
+            if (i===0 && j===edges.length-1) continue;
+            const {a:c,b:d}=edges[j];
+            if (Math.max(a.x,b.x)<Math.min(c.x,d.x) || Math.max(c.x,d.x)<Math.min(a.x,b.x) ||
+                Math.max(a.z,b.z)<Math.min(c.z,d.z) || Math.max(c.z,d.z)<Math.min(a.z,b.z)) continue;
+            if (side(a,b,c)*side(a,b,d)<=0 && side(c,d,a)*side(c,d,b)<=0)
+              throw Error('Self-intersecting boundary');
+          }
+        }
+        return {edges,inside};
+      }
+
+      // Refit only symbols that touch the wall. Keep the original POI, graph
+      // positions and navigation endpoints intact. Commit after all checks pass.
+      function planWallClearance({edges,inside}) {
+        const placed=[], pending=[], changes=[];
+        const clear=(q,r)=>edges.every(e=>projectSegment(q,e.a,e.b).d>r+0.18);
+        for (const o of poiObjects) {
+          const pos=POI_POS_XZ[o.poi.id];
+          if (clear(pos,pos.r)) placed.push(pos);
+          else pending.push(o);
+        }
+        for (const o of pending) {
+          const pos=POI_POS_XZ[o.poi.id], anchor=latLngToXZ(o.poi.lat,o.poi.lng);
+          const nearby=roadSegsXZ.filter(e=>projectSegment(anchor,e.a,e.b).d<12);
+          let found;
+          for (let distance=0;distance<=8 && !found;distance+=0.2) {
+            const count=Math.max(1,Math.ceil(24*distance));
+            for (let i=0;i<count;i++) {
+              const angle=2*Math.PI*i/count;
+              const q={...pos,x:anchor.x+distance*Math.cos(angle),z:anchor.z+distance*Math.sin(angle)};
+              if (campusClearance(q)<q.r+0.12 || !inside(q) || !clear(q,q.r) ||
+                  nearby.some(s=>projectSegment(q,s.a,s.b).d<q.r+s.width+0.18) ||
+                  placed.some(m=>Math.hypot(q.x-m.x,q.z-m.z)<q.r+m.r+0.42)) continue;
+              q.box=overviewBox(q,q.r,q.height,placementCamera);
+              if (!placed.some(m=>m.box.intersectsBox(q.box))) { found=q; break; }
+            }
+          }
+          if (!found) throw Error('No clear placement at '+o.poi.id);
+          placed.push(found);
+          changes.push({o,pos:found});
+        }
+        return changes;
+      }
+
+      function buildPerimeter({edges}) {
+        const spans=[];
+        const obstacles=roadSegsXZ.concat(walkingNetwork.map(e=>({a:e.a,b:e.b,width:0.23})));
+        // A midpoint distance minus half the span bounds clearance everywhere
+        // on it. Include the corner projection, cap overhang and road width.
+        for (const {a,b} of edges) {
+          const length=Math.hypot(b.x-a.x,b.z-a.z);
+          const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length;
+          const nearby=obstacles.filter(s=>
+            Math.max(s.a.x,s.b.x)>=Math.min(a.x,b.x)-1 && Math.min(s.a.x,s.b.x)<=Math.max(a.x,b.x)+1 &&
+            Math.max(s.a.z,s.b.z)>=Math.min(a.z,b.z)-1 && Math.min(s.a.z,s.b.z)<=Math.max(a.z,b.z)+1);
+          const count=Math.ceil(length/0.125),step=length/count;
+          if (spans.length+count>14000) throw Error('Implausible boundary length');
+          for (let j=0;j<count;j++) {
+            const p={x:a.x+dx*step*j,z:a.z+dz*step*j};
+            const mid={x:p.x+dx*step/2,z:p.z+dz*step/2};
+            const portal=nearby.some(s=>projectSegment(mid,s.a,s.b).d<s.width+step/2+0.135);
+            spans.push({p,dx,dz,step,portal});
+          }
+        }
+        const at=i=>spans[(i+spans.length)%spans.length];
+        // Shared miter sections make the first and last corner identical.
+        spans.forEach((s,i)=>{
+          const prev=at(i-1),divisor=1+prev.dx*s.dx+prev.dz*s.dz;
+          if (divisor<0.125) throw Error('Unsafe wall corner');
+          s.nx=-(prev.dz+s.dz)/divisor;
+          s.nz=(prev.dx+s.dx)/divisor;
+        });
+        const positions=[],colors=[],uv=[],shadow=[],shade=[];
+        const wallTop=ground.position.y+2.25*UNITS_PER_METER;
+        const base=ground.position.y-0.01;
+        const point=(s,d,y)=>[s.p.x+s.nx*d,y,s.p.z+s.nz*d];
+        function quad(a,b,c,d,color,u,v) {
+          positions.push(...a,...b,...c,...a,...c,...d);
+          uv.push(0,0,u,0,u,v,0,0,u,v,0,v);
+          for (let k=0;k<6;k++) colors.push(...color);
+        }
+        const stone=[0.78,0.735,0.66],cap=[0.54,0.59,0.62],steel=[0.21,0.27,0.32];
+        function block(a,b,r,lo,hi,color) {
+          const l=point(a,-r,lo),m=point(b,-r,lo),n=point(b,r,lo),o=point(a,r,lo);
+          const L=point(a,-r,hi),M=point(b,-r,hi),N=point(b,r,hi),O=point(a,r,hi);
+          const panels=Math.max(1,Math.round(Math.hypot(a.p.x-b.p.x,a.p.z-b.p.z)/0.2));
+          quad(l,m,M,L,color,panels,1); quad(n,o,O,N,color,panels,1);
+          quad(L,M,N,O,color,1,0.2); quad(o,n,m,l,color,1,0.2);
+          quad(l,L,O,o,color,0.2,1); quad(m,n,N,M,color,0.2,1);
+        }
+        // Batch straight runs, leaving short independent jambs at crossings.
+        for (let i=0;i<spans.length;) {
+          const s=at(i),jamb=!s.portal && (at(i-1).portal || at(i+1).portal);
+          let end=i+1;
+          while (!jamb && end<spans.length && at(end).dx===s.dx && at(end).dz===s.dz &&
+                 at(end).portal===s.portal && (s.portal || !at(end+1).portal)) end++;
+          const next=at(end);
+          i=end;
+          if (s.portal) {
+            // Continuous steel lintel above traffic. The ground corridor stays clear.
+            block(s,next,0.023,0.51,0.57,steel);
+            continue;
+          }
+          block(s,next,0.016,base,wallTop,stone);
+          block(s,next,0.021,wallTop,wallTop+0.014,cap);
+          if (jamb) block(s,next,0.028,base,0.57,steel);
+          // Baked contact shading on both faces, biased away from the sun.
+          for (const side of [-1,1]) {
+            const width=0.052-0.018*side*(s.nx*0.6+s.nz*0.8)/Math.hypot(s.nx,s.nz);
+            const y=ground.position.y+0.006;
+            const a=point(s,0,y),b=point(next,0,y),c=point(next,width*side,y),d=point(s,width*side,y);
+            shadow.push(...a,...b,...c,...a,...c,...d);
+            shade.push(0,0,1,0,1,1,0,0,1,1,0,1);
+          }
+        }
+        const geometry=new THREE.BufferGeometry();
+        geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+        geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+        geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+        geometry.computeVertexNormals();
+        const finish=surfaceTexture(64,(x,y)=>{
+          const grain=4*Math.sin(x*147+y*31)*Math.cos(y*112-x*49);
+          return [Math.round((Math.abs(x)>0.968?211:246)+grain),255];
+        });
+        finish.wrapS=THREE.RepeatWrapping;
+        const material=new THREE.MeshStandardMaterial({map:finish,vertexColors:true,
+          roughness:0.86,metalness:0.04,side:THREE.DoubleSide,transparent:true});
+        const wall=new THREE.Mesh(geometry,material);
+        wall.name='Semnan University perimeter';
+        const shadowGeo=new THREE.BufferGeometry();
+        shadowGeo.setAttribute('position',new THREE.Float32BufferAttribute(shadow,3));
+        shadowGeo.setAttribute('uv',new THREE.Float32BufferAttribute(shade,2));
+        const shadowMap=surfaceTexture(32,(x,y)=>[255,Math.round(255*((1-y)/2)**2)]);
+        const contact=new THREE.Mesh(shadowGeo,new THREE.MeshBasicMaterial({map:shadowMap,
+          color:0x101923,transparent:true,opacity:0.34,depthWrite:false,side:THREE.DoubleSide}));
+        contact.renderOrder=-3;
+        wall.add(contact);
+        return wall;
+      }
+
+      function installPerimeter(data) {
+        const ring=readUniversityRing(data);
+        const changes=planWallClearance(ring);
+        const wall=buildPerimeter(ring);
+        for (const {o,pos} of changes) {
+          POI_POS_XZ[o.poi.id]=pos;
+          o.group.position.set(pos.x,o.group.position.y,pos.z);
+          o.worldTop.set(pos.x,pos.height+0.25,pos.z);
+        }
+        for (const {a} of ring.edges) campusBox.expandByPoint(new THREE.Vector3(a.x,0,a.z));
+        const shift=campusBox.getCenter(new THREE.Vector3()).sub(OVERVIEW_TARGET);
+        OVERVIEW_TARGET.add(shift);
+        OVERVIEW_POS.add(shift);
+        perimeterWall=wall;
+        scene.add(wall);
+        labelsDirty=true;
+        if (campusView && !walkState.active && !placing && !routeView) frameCampus();
+      }
+
+      async function loadPerimeter() {
+        const key='semnan-osm-way-'+campusWayId;
+        const credit=document.getElementById('boundary-credit');
+        let previous;
+        try {
+          const cached=JSON.parse(localStorage.getItem(key));
+          if (cached) previous=cached.data;
+          if (cached && Date.now()-cached.saved<7*86400000) {
+            installPerimeter(cached.data);
+            return;
+          }
+        } catch { /* Local storage may be disabled or stale. */ }
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),12000);
+        try {
+          const response=await fetch('https://api.openstreetmap.org/api/0.6/way/'+campusWayId+'/full.json',
+            {credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+          if (!response.ok) throw Error('OSM HTTP '+response.status);
+          const data=await response.json();
+          installPerimeter(data);
+          try { localStorage.setItem(key,JSON.stringify({saved:Date.now(),data})); } catch {}
+        } catch (error) {
+          if (previous && !perimeterWall) {
+            try { installPerimeter(previous); return; } catch { /* Invalid cache. */ }
+          }
+          console.warn('Perimeter unavailable; no estimated outline substituted.',error);
+          credit.insertAdjacentText('beforebegin','مرز دانشگاه بارگذاری نشد. ');
+        } finally { clearTimeout(timer); }
+      }
+
 
       // Optional, read-only regression suite. Run runCampusRoutingTests() in
       // the browser console. Each test has its own graph, independent of live routes.
@@ -3553,6 +3859,13 @@
         const before = JSON.stringify([POIS,GRAPH_NODES,GRAPH_EDGES,OSM_WAYS]);
         const allowed = new Set(walkingNetwork.map(e=>edgeKey(e.u,e.v)));
         check(allowed.size===walkingNetwork.length,'duplicate edge');
+        check(new Set(walkingNetwork.map(e=>e.component)).size===1,'campus connectivity');
+        check(POIS.every(p=>isInsideCampus(p.lat,p.lng)),'campus location omitted');
+        for (const way of campusWays) {
+          check(way.coords.every(c=>isInsideCampus(...c)),'external map segment');
+          check(!/^(trunk|primary|secondary)/.test(way.highway),'external highway');
+        }
+        check(!isInsideCampus(35.6099,53.4449),'north-east off-campus point');
         for (const edge of walkingNetwork) {
           check(['footway','service','residential','tertiary','unclassified'].includes(edge.hw),'road class');
           check(isInsideCampus(...GRAPH_NODES[edge.u]) && isInsideCampus(...GRAPH_NODES[edge.v]),'boundary');
@@ -3598,7 +3911,8 @@
         const manual = (lat,lng)=>({id:'manual',lat,lng});
         const library = POIS.find(p=>p.id==='poi-37');
         check(findWalkingRoutes(manual(0,0),library).error==='outside','boundary rejection');
-        check(findWalkingRoutes(manual(35.5951,53.4271),library).error==='far','long connection');
+        check(findWalkingRoutes(manual(35.5951,53.4271),library).error==='outside','external roads');
+        check(findWalkingRoutes(manual(35.604565,53.429325),library).error==='far','long connection');
         const center = manual(...CAMPUS_CENTER);
         const nearby = findWalkingRoutes(center,library).routes[0];
         check(nearby.departureGap>0 && nearby.departureGap<=maxSnapMeters,'manual snap');
@@ -3740,32 +4054,175 @@
         );
       });
       // =========================================================================
-      // 3D Walking Avatar Navigation Mode (Swinging Limbs + Follow Cam + HUD)
+      // Articulated pedestrian, simulation and route tracking
       // =========================================================================
       const avatarGroup = new THREE.Group();
       avatarGroup.visible = false;
       scene.add(avatarGroup);
 
-      const torso = addPart(avatarGroup, new THREE.BoxGeometry(0.66, 0.9, 0.36), stdMat(0x2563eb, { emissive: 0x1e40af, emissiveIntensity: 0.3 }), 0, 1.38, 0);
-      const head = addPart(avatarGroup, new THREE.SphereGeometry(0.32, 12, 12), stdMat(0xfde68a), 0, 2.1, 0);
-      const backpack = addPart(avatarGroup, new THREE.BoxGeometry(0.46, 0.56, 0.22), stdMat(0x10b981), 0, 1.4, -0.26);
+      // A single weighted mesh in a neutral, arms-down bind pose. Positions
+      // below are human-scale metres; the navigation symbol is enlarged on map.
+      function buildWalker() {
+        const bones=[], positions=[], colors=[], indices=[], weights=[], joints=[];
+        function bone(name,parent,x,y,z=0) {
+          const b=new THREE.Bone();
+          b.name=name;
+          b.position.set(x,y,z);
+          if (parent) parent.add(b);
+          b.userData.index=bones.length;
+          bones.push(b);
+          return b;
+        }
+        const hips=bone('pelvis',null,0,0.92);
+        const spine=bone('spine',hips,0,0.11);
+        const chest=bone('chest',spine,0,0.23);
+        const neck=bone('neck',chest,0,0.235);
+        const head=bone('head',neck,0,0.071);
+        const legs=[],arms=[];
+        // Elliptical sections [height, half width, half depth, depth offset,
+        // second bone influence, lateral offset]. Blend through the joints.
+        function loft(color,joint,x,rows,second=joint,sides=12) {
+          const c=new THREE.Color(color), base=positions.length/3;
+          for (let j=0;j<rows.length;j++) {
+            const [y,rx,rz,z=0,w=0,shift=0]=rows[j];
+            for (let k=0;k<sides;k++) {
+              const angle=2*Math.PI*k/sides;
+              positions.push(x+shift+rx*Math.sin(angle),y,z+rz*Math.cos(angle));
+              colors.push(c.r,c.g,c.b);
+              joints.push(joint.userData.index,second.userData.index,0,0);
+              weights.push(1-w,w,0,0);
+              if (!j) continue;
+              const a=base+(j-1)*sides+k, b=base+(j-1)*sides+(k+1)%sides;
+              indices.push(a,b,a+sides,b,b+sides,a+sides);
+            }
+          }
+          const end=base+(rows.length-1)*sides;
+          for (let k=1;k<sides-1;k++) indices.push(base,base+k+1,base+k,end,end+k,end+k+1);
+        }
+        function oval(color,joint,x,y,z,w,h,d,sides=10) {
+          loft(color,joint,x,[-1,-0.75,-0.35,0,0.35,0.75,1].map(t=>{
+            const f=Math.sqrt(1-t*t);
+            return [y+t*h,w*f,d*f,z];
+          }),joint,sides);
+        }
+        const skin=0xc98760, hair=0x291e20, denim=0x253951;
+        const jacket=0x146192, trim=0x123958, sole=0xe0e8ec, bag=0xc05b2a;
+        loft(denim,hips,0,[[0.825,.146,.1],[.89,.178,.121,-.015],[1.025,.16,.11]]);
+        loft(jacket,spine,0,[[.942,.186,.134],[1.015,.181,.14],[1.13,.168,.126,0,.24],
+          [1.29,.194,.145,.005,.85],[1.408,.218,.137,0,1],[1.462,.168,.107,0,1],
+          [1.493,.082,.075,0,1]],chest,16);
+        loft(trim,spine,0,[[.936,.189,.139],[.98,.191,.144]],spine,16);
+        loft(sole,spine,0,[[.98,.006,.003,.141],[1.13,.006,.003,.127,.24],
+          [1.29,.006,.003,.152,.85],[1.42,.006,.003,.136,1]],chest,6);
+        loft(skin,neck,0,[[1.46,.065,.063],[1.59,.055,.061,.012]]);
+        loft(trim,chest,0,[[1.455,.113,.109],[1.514,.088,.093]]);
+        // Face, jaw, nose, ears and swept hair.
+        loft(skin,head,0,[[1.543,.048,.048,.047],[1.574,.078,.079,.03],
+          [1.637,.098,.1,.018],[1.702,.099,.108,.007],[1.764,.077,.081],[1.785,.028,.039]],head,16);
+        oval(skin,head,0,1.635,.118,.016,.026,.018,8);
+        oval(hair,head,0,1.735,-.014,.108,.076,.124,16);
+        oval(hair,head,0,1.681,-.068,.099,.099,.061,12);
+        oval(hair,head,-.035,1.753,.069,.073,.04,.055);
+        oval(0x753e33,head,0,1.595,.103,.025,.004,.004,8);
+        // Canvas daypack, contrasting front pocket, zipper and carry handle.
+        loft(bag,chest,0,[[1.035,.112,.065,-.178],[1.09,.164,.1,-.178],
+          [1.33,.16,.093,-.168],[1.414,.122,.069,-.157],[1.43,.07,.05,-.156]]);
+        loft(0x823820,chest,0,[[1.056,.118,.047,-.251],[1.1,.135,.057,-.251],
+          [1.202,.13,.048,-.252],[1.219,.115,.038,-.25]]);
+        loft(0xfab75c,chest,0,[[1.192,.134,.05,-.253],[1.207,.13,.049,-.253]]);
+        oval(sole,chest,0,1.302,-.262,.036,.028,.007);
+        oval(trim,chest,0,1.428,-.169,.059,.028,.015);
+        for (const sign of [-1,1]) {
+          const side=sign<0?'R':'L', x=sign*.094, sx=sign*.222;
+          oval(skin,head,sign*.096,1.642,.003,.017,.031,.018);
+          oval(hair,head,sign*.038,1.658,.108,.008,.009,.006,8);
+          oval(hair,head,sign*.038,1.68,.105,.021,.005,.006,8);
+          loft(trim,chest,sign*.144,[[1.09,.019,.019,.078],[1.23,.019,.02,.105],
+            [1.391,.022,.021,.11],[1.46,.024,.044,.057],[1.474,.025,.092,-.031]]);
+          const thigh=bone('thigh.'+side,hips,x,0);
+          const shin=bone('shin.'+side,thigh,0,-.44);
+          const foot=bone('foot.'+side,shin,0,-.43);
+          legs.push({thigh,shin,foot,sign});
+          loft(denim,shin,x,[[.105,.056,.059],[.21,.06,.062,-.01],[.355,.075,.082,-.015],
+            [.431,.07,.075,0,.09],[.48,.071,.078,.006,.5],[.534,.076,.08,0,.94],
+            [.705,.087,.102,-.007,1],[.84,.093,.112,-.01,1],[.938,.09,.095,0,1]],thigh);
+          loft(0x142434,shin,x,[[.054,.057,.058],[.139,.06,.063]]);
+          loft(denim,shin,x,[[.019,.044,.048],[.096,.049,.051]]);
+          // Shoes are defined around the bind-pose ankle at 0.05.
+          loft(sole,foot,x,[[-.046,.062,.131,.05],[-.015,.067,.137,.05]]);
+          loft(0x172638,foot,x,[[-.014,.067,.137,.05],[.02,.067,.13,.047],[.073,.06,.079,-.003]]);
+          oval(0xc9d8e6,foot,x,.042,.08,.049,.015,.037);
+          const upper=bone('upperArm.'+side,chest,sx,.15);
+          const lower=bone('forearm.'+side,upper,sign*.021,-.295);
+          const hand=bone('hand.'+side,lower,sign*.008,-.25);
+          arms.push({upper,lower,hand,sign});
+          loft(jacket,lower,sx,[[.845,.046,.048,0,0,.029*sign],[.965,.059,.062,0,0,.025*sign],
+            [1.065,.055,.061,0,.05,.023*sign],[1.115,.061,.066,0,.5,.021*sign],
+            [1.172,.063,.071,0,.95,.017*sign],[1.33,.071,.079,0,1,.009*sign],
+            [1.413,.078,.082,0,1],[1.459,.05,.061,0,1,-.017*sign]],upper);
+          const wrist=sign*.251;
+          loft(trim,lower,wrist,[[.825,.047,.049],[.878,.052,.054]]);
+          oval(skin,hand,wrist,.773,.003,.036,.086,.049);
+          oval(skin,hand,wrist-sign*.023,.788,.042,.017,.04,.017,8);
+        }
+        const geo=new THREE.BufferGeometry();
+        geo.setIndex(indices);
+        geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+        geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+        geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(joints,4));
+        geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+        geo.computeVertexNormals();
+        const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.79});
+        if ('skinning' in material) material.skinning=true; // Three.js r128
+        const mesh=new THREE.SkinnedMesh(geo,material);
+        mesh.name='Campus walker';
+        mesh.add(hips);
+        mesh.bind(new THREE.Skeleton(bones));
+        mesh.frustumCulled=false;
+        mesh.scale.setScalar(1.27);
+        mesh.position.y=-0.058;
+        avatarGroup.add(mesh);
 
-      const legL = new THREE.Group(); legL.position.set(-0.18, 0.92, 0);
-      addPart(legL, new THREE.BoxGeometry(0.22, 0.92, 0.24), stdMat(0x1e293b), 0, -0.46, 0);
-      avatarGroup.add(legL);
-
-      const legR = new THREE.Group(); legR.position.set(0.18, 0.92, 0);
-      addPart(legR, new THREE.BoxGeometry(0.22, 0.92, 0.24), stdMat(0x1e293b), 0, -0.46, 0);
-      avatarGroup.add(legR);
-
-      const armL = new THREE.Group(); armL.position.set(-0.46, 1.72, 0);
-      addPart(armL, new THREE.BoxGeometry(0.18, 0.72, 0.18), stdMat(0x38bdf8), 0, -0.34, 0);
-      avatarGroup.add(armL);
-
-      const armR = new THREE.Group(); armR.position.set(0.46, 1.72, 0);
-      addPart(armR, new THREE.BoxGeometry(0.18, 0.72, 0.18), stdMat(0x38bdf8), 0, -0.34, 0);
-      avatarGroup.add(armR);
-
+        function pose(phase,amount,turn=0) {
+          const cycle=phase*Math.PI*2;
+          const swing=Math.cos(cycle)*amount;
+          const pelvis=.95-.023*amount*Math.cos(2*cycle);
+          hips.position.set(.022*amount*Math.sin(cycle),pelvis,0);
+          hips.rotation.y=-.065*swing;
+          spine.rotation.set(.035*amount,.073*swing,-.035*amount*Math.sin(cycle));
+          chest.rotation.set(.025*amount,.095*swing,-.052*turn);
+          neck.rotation.y=-.077*swing+.13*turn;
+          head.rotation.x=-.043*amount;
+          for (const {thigh,shin,foot,sign} of legs) {
+            // Sixty percent stance, then toe-off, knee flexion and heel strike.
+            const f=(phase+(sign<0?.5:0))%1;
+            const recovery=Math.max(0,(f-.60)/.40);
+            const lift=Math.sin(Math.PI*recovery);
+            const z=.248*amount*(f<.60 ? 1-2*f/.60 : -Math.cos(Math.PI*recovery));
+            const y=.097+amount*(.108*lift*lift+.022*Math.max(0,Math.cos(2*Math.PI*f))**6);
+            const dy=pelvis-y, reach=Math.min(.8699,Math.hypot(dy,z));
+            const knee=Math.acos(THREE.MathUtils.clamp((reach*reach-.44*.44-.43*.43)/(2*.44*.43),-1,1));
+            const hip=-Math.atan2(z,dy)-Math.atan2(.43*Math.sin(knee),.44+.43*Math.cos(knee));
+            thigh.rotation.x=hip;
+            shin.rotation.x=knee;
+            foot.rotation.x=-hip-knee+amount*(.31*lift*lift-.11*Math.cos(2*Math.PI*f));
+          }
+          for (const {upper,lower,hand,sign} of arms) {
+            upper.rotation.x=.12+sign*.32*swing;
+            upper.rotation.z=sign*(.056+.03*amount);
+            lower.rotation.x=-.25-amount*.13+sign*.09*swing;
+            hand.rotation.x=.07-.04*sign*swing;
+          }
+        }
+        pose(0,0);
+        return {mesh,pose};
+      }
+      const walker=buildWalker();
+      const shoeShadow=new THREE.Mesh(contactPlane,contactMat);
+      shoeShadow.rotation.x=-Math.PI/2;
+      shoeShadow.scale.set(.44,.62,1);
+      shoeShadow.position.y=-.088;
+      avatarGroup.add(shoeShadow);
       const beaconRing = new THREE.Mesh(
         new THREE.RingGeometry(0.8, 1.25, 24),
         new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
@@ -3785,7 +4242,7 @@
         cumDist: [],
         totalDist: 0,
         distAlong: 0,
-        stridePhase: 0
+        stridePhase:0,velocity:0,gait:0,gpsDistance:0
       };
 
       const walkHud = document.getElementById('walk-hud');
@@ -3825,7 +4282,7 @@
         }
         walkState.totalDist = Math.max(total,0.00001);
         walkState.distAlong = 0;
-        walkState.lastDistance=0;
+        resetGait();
         walkState.heading=null;
 
         avatarGroup.visible = true;
@@ -3856,8 +4313,7 @@
         tintTravelled(0);
         walkHud.classList.remove('show');
         setPanel(true);
-        torso.position.y=1.38;
-        legL.rotation.x=legR.rotation.x=armL.rotation.x=armR.rotation.x=0;
+        resetGait();
         setSimulationBadge();
         walkSourceBtn.textContent = '📡 سوییچ به GPS واقعی';
         if (!silent) {
@@ -3867,6 +4323,34 @@
         }
       }
 
+      function resetGait() {
+        walkState.velocity=walkState.stridePhase=walkState.gait=0;
+        walkState.lastDistance=walkState.distAlong;
+        walker.pose(0,0);
+      }
+
+      function advanceWalker(dt) {
+        const s=walkState;
+        if (s.paused) return;
+        if (s.useGps) {
+          const gap=s.gpsDistance-s.distAlong;
+          const step=gap*(1-Math.exp(-5*dt));
+          s.distAlong=Math.abs(gap)<0.015 ? s.gpsDistance : s.distAlong+step;
+          return;
+        }
+        const remaining=s.totalDist-s.distAlong;
+        if (remaining<=0) return;
+        const cruise=walkingPace*s.speed;
+        const target=Math.min(cruise,Math.sqrt(6*cruise*remaining));
+        const old=s.velocity;
+        s.velocity=target+(old-target)*Math.exp(-6*dt);
+        const travel=target*dt+(old-target)*(1-Math.exp(-6*dt))/6;
+        s.distAlong=Math.min(s.totalDist,s.distAlong+travel);
+        if (s.distAlong>=s.totalDist) {
+          s.velocity=0;
+          walkPauseBtn.textContent='↻ دوباره';
+        }
+      }
       function updateAvatarPose(dt) {
         const { ptsXZ, cumDist, distAlong, totalDist, route } = walkState;
         let segIdx = 0;
@@ -3878,7 +4362,7 @@
         const x = pA.x + (pB.x - pA.x) * frac;
         const z = pA.z + (pB.z - pA.z) * frac;
         // Anticipate corners without cutting across them. Position stays on the polyline.
-        const ahead=Math.min(totalDist,distAlong+4);
+        const ahead=Math.min(totalDist,distAlong+Math.min(4,1.3+walkState.velocity*0.32));
         let j=segIdx;
         while (j<cumDist.length-2 && cumDist[j+1]<ahead) j++;
         const t=(ahead-cumDist[j])/(cumDist[j+1]-cumDist[j] || 1);
@@ -3888,23 +4372,21 @@
         const initial=walkState.heading===null;
         const previous=walkState.heading ?? yaw;
         const delta=Math.atan2(Math.sin(yaw-previous),Math.cos(yaw-previous));
-        walkState.heading=previous+delta*(1-Math.exp(-10*dt));
+        if (!walkState.paused) walkState.heading=previous+delta*(1-Math.exp(-9*dt));
         avatarGroup.position.set(x,0,z);
         avatarGroup.rotation.y=walkState.heading;
         tintTravelled(distAlong>=totalDist ? ptsXZ.length-1 : segIdx);
         const moved=Math.abs(distAlong-walkState.lastDistance);
         walkState.lastDistance=distAlong;
-        if (!walkState.paused && distAlong<totalDist && !reducedMotion.matches &&
-            (!walkState.useGps || moved>0)) {
-          const swing=Math.sin(distAlong*2*Math.PI/1.5)*0.54;
-          legL.rotation.x = swing;
-          legR.rotation.x = -swing;
-          armL.rotation.x = -swing * 0.8;
-          armR.rotation.x = swing * 0.8;
-          torso.position.y=1.38+Math.abs(swing)*0.075;
-        } else if (!walkState.paused) {
-          torso.position.y=1.38;
-          legL.rotation.x=legR.rotation.x=armL.rotation.x=armR.rotation.x=0;
+        if (!walkState.paused) {
+          const velocity=dt>0 ? moved/dt : 0;
+          // Limit cadence in accelerated previews to avoid strobing limbs.
+          const cadence=Math.min(1.7,velocity/1.5);
+          walkState.stridePhase=(walkState.stridePhase+cadence*dt)%1;
+          const effort=reducedMotion.matches ? 0 : Math.min(1,velocity/walkingPace);
+          walkState.gait+=(effort-walkState.gait)*(1-Math.exp(-10*dt));
+          walker.pose(walkState.stridePhase,walkState.gait,
+            THREE.MathUtils.clamp(delta*2,-1,1)*walkState.gait);
         }
 
         // Third-person follow camera behind avatar
@@ -3935,10 +4417,12 @@
       walkPauseBtn.addEventListener('click', () => {
         if (walkState.distAlong>=walkState.totalDist && !walkState.useGps) {
           walkState.distAlong=0;
+          resetGait();
           walkState.heading=null;
           walkState.paused=true;
         }
         walkState.paused = !walkState.paused;
+        if (walkState.paused) walkState.velocity=0;
         walkPauseBtn.textContent = walkState.paused ? '▶ ادامه' : '⏸ توقف';
       });
       document.querySelectorAll('.walk-speed-btn').forEach(btn => {
@@ -3955,6 +4439,8 @@
             showToast('مرورگر از GPS پشتیبانی نمی‌کند.');
             return;
           }
+          walkState.gpsDistance=walkState.distAlong;
+          walkState.velocity=0;
           walkState.useGps = true;
           walkGpsBadge.textContent = 'GPS زنده';
           walkSourceBtn.textContent = '🤖 سوییچ به شبیه‌سازی';
@@ -3969,7 +4455,7 @@
               const q = projectSegment(p,ptsXZ[i-1],ptsXZ[i]);
               if (q.d<closest) {
                 closest = q.d;
-                walkState.distAlong = cumDist[i-1]+q.t*(cumDist[i]-cumDist[i-1]);
+                walkState.gpsDistance = cumDist[i-1]+q.t*(cumDist[i]-cumDist[i-1]);
               }
             }
           }, () => {
@@ -4045,11 +4531,10 @@
           ringMat.opacity = accent ? 0.94 : walkState.active ? 0.16 : 0.32;
           ringMat.emissiveIntensity = accent ? (isDark?0.65:0.38) : 0.08;
           discMat.opacity = accent ? 0.16 : 0.035;
-          // Only fine details move. Bases stay planted, including during inspection.
-          if (!o.isStatic) {
-            const {subFloat,subBaseY} = iconMesh.userData;
-            if (subFloat) subFloat.position.y = subBaseY +
-              (walkState.active ? 0 : 0.023*Math.sin(sec*2.15+phase));
+          // Stable architecture, time-based detail motion. Respect the six
+          // static library types, reduced motion and category visibility.
+          if (!o.isStatic && !reducedMotion.matches) {
+            iconMesh.userData.animateDetail(sec+phase);
           }
           markerBox.min.set(pos.x-pos.r,-0.1,pos.z-pos.r);
           markerBox.max.set(pos.x+pos.r,o.worldTop.y,pos.z+pos.r);
@@ -4151,10 +4636,7 @@
         }
 
         if (walkState.active && walkState.route) {
-          if (!walkState.useGps && !walkState.paused && walkState.distAlong < walkState.totalDist) {
-            walkState.distAlong = Math.min(walkState.totalDist, walkState.distAlong + dt*walkingPace*walkState.speed);
-            if (walkState.distAlong===walkState.totalDist) walkPauseBtn.textContent='↻ دوباره';
-          }
+          advanceWalker(dt);
           updateAvatarPose(dt);
         }
 
@@ -4166,6 +4648,17 @@
           gpsPulseRing.material.opacity = Math.max(0.15, 0.72 - Math.sin(sec * 3.8) * 0.28);
           gpsCore.position.y = 0.72 + Math.sin(sec * 2.8) * 0.1;
         }
+        if (!walkState.active && !camTween) {
+          const target=controls.target;
+          const x=target.x, z=target.z;
+          const margin=campusClearance(target);
+          if (margin<0) {
+            const u=THREE.MathUtils.clamp(x-0.60*z,-62,69);
+            const v=THREE.MathUtils.clamp(z+0.62*x,-63,51.6);
+            target.x=(u+0.60*v)/1.372; target.z=(v-0.62*u)/1.372;
+            camera.position.x+=target.x-x; camera.position.z+=target.z-z;
+          }
+        }
         controls.update();
         camera.updateMatrixWorld();
         // Keep decorative motion at a lower refresh rate while the camera is idle.
@@ -4174,6 +4667,11 @@
         lastRender=now;
         updateMarkerView(sec);
         updateRouteGap();
+        if (perimeterWall) {
+          const elevation=camera.position.y/Math.max(1,camera.position.distanceTo(controls.target));
+          perimeterWall.material.opacity=walkState.active ? 0.26 : THREE.MathUtils.clamp(elevation*3,0.2,1);
+          perimeterWall.children[0].material.opacity=isDark ? 0.53 : 0.32;
+        }
         renderer.render(scene, camera);
         projectLabels();
       }
@@ -4187,8 +4685,11 @@
         renderer.setSize(window.innerWidth,window.innerHeight);
         if (walkState.active) usableMap(true);
         else if (routeView) frameRoutes();
+        else if (campusView) frameCampus(true);
       });
 
+      frameCampus(true);
+      loadPerimeter();
       requestAnimationFrame(animate);
     }
   </script>
