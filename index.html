@@ -413,12 +413,12 @@
         <select id="dest-select"></select>
       </div>
       <div class="flex gap-1.5">
-        <button id="btn-route" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl transition">مسیریابی پیاده (۳ مسیر)</button>
+        <button id="btn-route" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl transition">مسیریابی پیاده (حداکثر ۲ مسیر)</button>
         <button id="btn-swap" class="px-3 rounded-xl border text-xs font-bold hover:opacity-80" style="border-color: var(--border); background: var(--bg-card)" title="جابه‌جایی">⇅</button>
         <button id="btn-clear" class="px-3 rounded-xl border text-xs font-semibold hover:opacity-80" style="border-color: var(--border); background: var(--bg-card)" title="پاک کردن مسیر">پاک</button>
       </div>
 
-      <!-- 3 Routes Results -->
+      <!-- Walking route results -->
       <div id="routes-container" class="hidden space-y-1.5 max-h-56 overflow-y-auto scroll-area pt-1"></div>
     </div>
 
@@ -2828,103 +2828,114 @@
       document.getElementById('sidebar-toggle').addEventListener('click', () => setPlacing(false));
 
       // =========================================================================
-      // EXACT Dijkstra 3-Route Finder on Real GRAPH_NODES / GRAPH_EDGES
-      // =========================================================================
-      // Rebuild only the routing adjacency. Keep the original OSM coordinates intact.
-      const nodes = GRAPH_NODES.slice();
-      let ADJ;
+      // Routing policy only. These factors express preference, not verified access.
+      // No trunk, primary, secondary, links or unverified bridge shortcuts.
+      const walkingFactors = new Map([
+        ['footway',1], ['service',1.08], ['residential',1.12],
+        ['unclassified',1.18], ['tertiary',1.28]
+      ]);
+      const edgeKey = (a,b) => Math.min(a,b)+'_'+Math.max(a,b);
+      const maxSnapMeters = 25;
+
+      function prepareWalkingNetwork() {
+        const points = GRAPH_NODES.map(n => latLngToXZ(...n));
+        const edges = new Map();
+        const component = GRAPH_NODES.map((_,i) => i);
+        function root(i) {
+          while (component[i] !== i) i = component[i];
+          return i;
+        }
+        for (const [u,v,length,name,hw] of GRAPH_EDGES) {
+          if (!walkingFactors.has(hw) || !(length>0) || u===v ||
+              !isInsideCampus(...GRAPH_NODES[u]) || !isInsideCampus(...GRAPH_NODES[v])) continue;
+          const key = edgeKey(u,v);
+          if (edges.has(key)) continue;
+          edges.set(key,{u,v,length,hw,a:points[u],b:points[v]});
+          component[root(u)] = root(v);
+        }
+        return [...edges.values()].map(edge => ({...edge,component:root(edge.u)}));
+      }
+
+      function nearestAccess(p,edges) {
+        const q = latLngToXZ(p.lat,p.lng);
+        let best;
+        for (const edge of edges) {
+          const {t,d} = projectSegment(q,edge.a,edge.b);
+          const meters = d / UNITS_PER_METER;
+          // Prefer the more walkable class only for nearly equidistant segments.
+          const score = meters + Math.min(meters,5)*(walkingFactors.get(edge.hw)-1);
+          if (!best || score<best.score) best = {edge,t,meters,score};
+        }
+        if (best) best.coord = GRAPH_NODES[best.edge.u].map((x,i) =>
+          x + best.t*(GRAPH_NODES[best.edge.v][i]-x));
+        return best;
+      }
+
       function connectEndpoints(origin,destination) {
-        const eligible = GRAPH_EDGES.filter(([u,v,, ,hw]) =>
-          !hw.startsWith('trunk') && isInsideCampus(...nodes[u]) && isInsideCampus(...nodes[v]));
-        const coords = GRAPH_NODES.map(n => latLngToXZ(...n));
-        function nearest(p,edges) {
-          const q = latLngToXZ(p.lat,p.lng);
-          let best;
-          for (const edge of edges) {
-            const projection = projectSegment(q,coords[edge[0]],coords[edge[1]]);
-            if (!best || projection.d < best.d) best = {...projection,edge};
-          }
-          return best;
-        }
-        const end = nearest(destination,eligible);
-        // Only snap to paths from which the destination can be reached.
-        const reachable = new Set(end.edge.slice(0,2));
-        let size;
-        do {
-          size = reachable.size;
-          for (const [u,v] of eligible) {
-            if (reachable.has(u) || reachable.has(v)) { reachable.add(u); reachable.add(v); }
-          }
-        } while (size !== reachable.size);
-        const edges = eligible.filter(([u]) => reachable.has(u));
-        const start = nearest(origin,edges);
-        nodes.length = GRAPH_NODES.length;
-        ADJ = nodes.map(() => []);
-        function insert(coord) {
-          ADJ.push([]);
-          return nodes.push(coord)-1;
-        }
-        function link(u,v,dist) {
-          ADJ[u].push({to:v,dist,w:dist});
-          ADJ[v].push({to:u,dist,w:dist});
+        if (![origin,destination].every(p => p && isInsideCampus(p.lat,p.lng))) return {error:'outside'};
+        const end = nearestAccess(destination,walkingNetwork);
+        if (!end) return {error:'disconnected'};
+        const edges = walkingNetwork.filter(edge => edge.component===end.edge.component);
+        const start = nearestAccess(origin,edges);
+        const freeStart = ['manual','GPS_USER'].includes(origin.id);
+        // Never add a guessed, off-network leg to the walking graph.
+        if (freeStart && start.meters>maxSnapMeters) return {error:'far',start};
+        const closest = nearestAccess(origin,walkingNetwork);
+        if (closest.edge.component!==end.edge.component && closest.meters+2<start.meters)
+          return {error:'disconnected',start};
+
+        const nodes = GRAPH_NODES.slice();
+        const adj = nodes.map(()=>[]);
+        function link(u,v,dist,hw) {
+          const data = {dist,hw,key:edgeKey(u,v),cost:dist*walkingFactors.get(hw)};
+          adj[u].push({...data,to:v});
+          adj[v].push({...data,to:u});
         }
         for (const edge of edges) {
-          const [u,v,length] = edge;
+          const {u,v,length,hw} = edge;
           let prev = u, t = 0;
-          for (const cut of [start,end].filter(c => c.edge===edge).sort((a,b)=>a.t-b.t)) {
+          // Split once, in order, even when both endpoints land on one edge.
+          for (const cut of [start,end].filter(c=>c.edge===edge).sort((a,b)=>a.t-b.t)) {
             if (cut.t-t < 1e-8) cut.id = prev;
             else if (1-cut.t < 1e-8) cut.id = v;
             else {
-              cut.id = insert(nodes[u].map((x,i)=>x+cut.t*(nodes[v][i]-x)));
-              link(prev,cut.id,(cut.t-t)*length);
+              cut.id = nodes.push(cut.coord)-1;
+              adj.push([]);
+              link(prev,cut.id,(cut.t-t)*length,hw);
               prev = cut.id;
               t = cut.t;
             }
           }
-          link(prev,v,(1-t)*length);
+          link(prev,v,(1-t)*length,hw);
         }
-        let s = start.id;
-        const connector = ['manual','GPS_USER'].includes(origin.id) && start.d>0.0001;
-        if (connector) {
-          s = insert([origin.lat,origin.lng]);
-          link(s,start.id,haversine(...nodes[s],...nodes[start.id]));
-        }
-        return {s,e:end.id,connector,departureGap:connector?0:start.d*10,arrivalGap:end.d*10};
+        if (start.id===end.id) return {error:'shared',start,end};
+        return {nodes,adj,s:start.id,e:end.id,start,end};
       }
-      function dijkstra(start, end, edgePenaltyMap, blocked = []) {
-        const N = nodes.length;
-        const dist = new Float64Array(N).fill(Infinity);
-        const realD = new Float64Array(N).fill(Infinity);
-        const prev = new Int32Array(N).fill(-1);
-        const visited = new Uint8Array(N);
-        for (const id of blocked) visited[id] = 1;
-        dist[start] = 0; realD[start] = 0;
 
-        for (let step = 0; step < N; step++) {
-          let u = -1, best = Infinity;
-          for (let i = 0; i < N; i++) {
-            if (!visited[i] && dist[i] < best) { best = dist[i]; u = i; }
-          }
-          if (u === -1 || u === end) break;
-          visited[u] = 1;
-          const edges = ADJ[u];
-          for (let k = 0; k < edges.length; k++) {
-            const e = edges[k];
-            const key = u < e.to ? u + '_' + e.to : e.to + '_' + u;
-            const mult = (edgePenaltyMap && edgePenaltyMap.get(key)) || 1;
-            const nd = dist[u] + e.w * mult;
-            if (nd < dist[e.to]) {
-              dist[e.to] = nd;
-              realD[e.to] = realD[u] + e.dist;
-              prev[e.to] = u;
-            }
+      // Positive costs and a small active frontier keep paths loopless.
+      function dijkstra({s,e,adj},penalties,blocked) {
+        const scores = new Float64Array(adj.length).fill(Infinity);
+        const prev = new Int32Array(adj.length).fill(-1);
+        const frontier = new Set([s]);
+        scores[s] = 0;
+        while (frontier.size) {
+          let u;
+          for (const id of frontier) if (u===undefined || scores[id]<scores[u]) u=id;
+          if (u===e) break;
+          frontier.delete(u);
+          for (const edge of adj[u]) {
+            if (edge.key===blocked) continue;
+            const score = scores[u]+edge.cost*(penalties?.get(edge.key) || 1);
+            if (score>=scores[edge.to]) continue;
+            prev[edge.to]=u;
+            scores[edge.to]=score;
+            frontier.add(edge.to);
           }
         }
-        if (prev[end] === -1 && start !== end) return null;
+        if (prev[e]===-1) return null;
         const path = [];
-        for (let cur = end; cur !== -1; cur = prev[cur]) path.push(cur);
-        path.reverse();
-        return { path, totalDist: realD[end] };
+        for (let i=e; i!==-1; i=prev[i]) path.push(i);
+        return path.reverse();
       }
 
       function bearing(lat1, lng1, lat2, lng2) {
@@ -2934,7 +2945,7 @@
         return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
       }
 
-      function buildPersianTurns(pathNodes) {
+      function buildPersianTurns(pathNodes,nodes) {
         const turns = [];
         if (pathNodes.length < 2) return turns;
         let runDist = 0;
@@ -2957,82 +2968,81 @@
         return turns;
       }
 
-      function find3Routes(originId, destId) {
-        let oPoi = null;
-        if (originId === 'GPS_USER') {
-          if (!gpsUserState.hasFix || !isInsideCampus(gpsUserState.lat, gpsUserState.lng)) return [];
-          oPoi = {
-            id: 'GPS_USER',
-            name_fa: 'موقعیت فعلی من (GPS)',
-            lat: gpsUserState.lat,
-            lng: gpsUserState.lng
-          };
-        } else {
-          oPoi = originId === 'manual' ? manualOrigin : POIS.find(p => p.id === originId);
+      function describePath(graph,path) {
+        const coords = path.map(id=>graph.nodes[id]);
+        const points = coords.map(c=>latLngToXZ(...c));
+        let dist = 0, cost = 0;
+        const segments = [];
+        for (let i=1;i<path.length;i++) {
+          const edge = graph.adj[path[i-1]].find(e=>e.to===path[i]);
+          dist += edge.dist;
+          cost += edge.cost;
+          segments.push({...edge,a:points[i-1],b:points[i]});
         }
-        const dPoi = POIS.find(p => p.id === destId);
-        if (!oPoi || !dPoi) return [];
-        const {s,e,connector,departureGap,arrivalGap} = connectEndpoints(oPoi,dPoi);
-        if (s === e) return [];
+        const turns = buildPersianTurns(path,graph.nodes);
+        return {path,coords,segments,dist,cost,turns,timeMin:Math.max(1,Math.round(dist/78)),
+          departureGap:graph.start.meters, arrivalGap:graph.end.meters};
+      }
 
-        const routes = [];
-        const pen = new Map();
-        const sigs = new Set();
-        const labels = ['مسیر اول (پیشنهادی)', 'مسیر دوم (جایگزین)', 'مسیر سوم (جایگزین)'];
-        const colors = ['#2563eb', '#10b981', '#f97316'];
+      // Count distinct metres, including roads that run almost on top of one
+      // another under different node IDs. Samples are at most 5 metres apart.
+      function distinctMeters(route,other) {
+        const keys = new Set(other.segments.map(s=>s.key));
+        let unique = 0;
+        for (const {key,a,b,dist} of route.segments) {
+          if (keys.has(key)) continue;
+          const count = Math.ceil(dist/5);
+          for (let i=0;i<count;i++) {
+            const t = (i+0.5)/count;
+            const p = {x:a.x+t*(b.x-a.x),z:a.z+t*(b.z-a.z)};
+            if (!other.segments.some(s=>projectSegment(p,s.a,s.b).d<=8*UNITS_PER_METER))
+              unique += dist/count;
+          }
+        }
+        return unique;
+      }
 
-        function addRoute(res) {
-          const sig = res.path.join(',');
-          if (!sigs.has(sig)) {
-            sigs.add(sig);
-            routes.push({
-              idx: routes.length,
-              label: labels[routes.length],
-              color: colors[routes.length],
-              path: res.path, connector, departureGap, arrivalGap,
-              dist: res.totalDist,
-              timeMin: Math.max(1, Math.round(res.totalDist / 78)),
-              turns: buildPersianTurns(res.path),
-              originPoi: oPoi,
-              destPoi: dPoi
-            });
-          }
+      function alternativeScore(first,candidate) {
+        // Reject tiny detours and limit both extra length and road-class cost.
+        if (candidate.dist>first.dist*1.35 || candidate.cost>first.cost*1.35) return Infinity;
+        const minUnique = Math.min(35,Math.max(12,first.dist*0.3));
+        const firstUnique = distinctMeters(first,candidate);
+        const otherUnique = distinctMeters(candidate,first);
+        const overlap = Math.max(0,1-firstUnique/first.dist,1-otherUnique/candidate.dist);
+        if (overlap>0.85 || Math.min(firstUnique,otherUnique)<minUnique) return Infinity;
+        return candidate.cost + first.cost*0.24*overlap + 3*candidate.turns.length;
+      }
+
+      function findWalkingRoutes(origin,destination) {
+        const graph = connectEndpoints(origin,destination);
+        if (graph.error) return graph;
+        const path = dijkstra(graph);
+        if (!path) return {error:'disconnected'};
+        const first = describePath(graph,path);
+        const seen = new Set([path.join(',')]);
+        let second, bestScore = Infinity;
+        function consider(candidate) {
+          if (!candidate) return;
+          const signature = candidate.join(',');
+          if (seen.has(signature)) return;
+          seen.add(signature);
+          const route = describePath(graph,candidate);
+          const score = alternativeScore(first,route);
+          if (score<bestScore) { second=route; bestScore=score; }
         }
-        for (let attempt = 0; attempt < 6 && routes.length < 3; attempt++) {
-          const res = dijkstra(s, e, pen);
-          if (!res) break;
-          addRoute(res);
-          for (let i = 0; i < res.path.length - 1; i++) {
-            const u = res.path[i], v = res.path[i+1];
-            const key = u < v ? u + '_' + v : v + '_' + u;
-            pen.set(key, (pen.get(key) || 1) * 2.4);
-          }
+        // Search for local deviations as well as different campus corridors.
+        // Penalties influence discovery only, never reported distance or ranking.
+        for (const edge of first.segments) consider(dijkstra(graph,null,edge.key));
+        for (const factor of [1.15,1.35,1.8,3]) {
+          const penalties = new Map(first.segments.map(s=>[s.key,factor]));
+          consider(dijkstra(graph,penalties));
         }
-        // If penalties repeat a path, try deviations from each shared prefix.
-        while (routes.length && routes.length < 3) {
-          let best;
-          for (const {path} of routes) {
-            let distance = 0;
-            for (let i=0; i<path.length-1; i++) {
-              const prefix = path.slice(0,i);
-              const u = path[i];
-              const excluded = new Map();
-              for (const route of routes) {
-                if (route.path[i]!==u || !prefix.every((id,j)=>route.path[j]===id)) continue;
-                const v = route.path[i+1];
-                excluded.set(Math.min(u,v)+'_'+Math.max(u,v),Infinity);
-              }
-              const tail = dijkstra(u,e,excluded,prefix);
-              if (tail && (!best || distance+tail.totalDist < best.totalDist)) {
-                best = {path:prefix.concat(tail.path),totalDist:distance+tail.totalDist};
-              }
-              distance += ADJ[u].find(edge=>edge.to===path[i+1]).dist;
-            }
-          }
-          if (!best || sigs.has(best.path.join(','))) break;
-          addRoute(best);
-        }
-        return routes;
+        const routes = [first,second].filter(Boolean).map((route,idx)=>({
+          ...route,idx,originPoi:origin,destPoi:destination,
+          label:idx ? 'مسیر جایگزین' : 'مسیر پیشنهادی',
+          color:idx ? '#10b981' : '#2563eb'
+        }));
+        return {routes};
       }
 
       // Shared geometry for previews and simulation.
@@ -3080,26 +3090,21 @@
         disposeRoutes();
         routes.forEach((rt,idx) => {
           if (selectedIdx >= 0 && selectedIdx !== idx) return;
-          const points = rt.path.map(n => latLngToXZ(...nodes[n]));
+          const points = rt.coords.map(c=>latLngToXZ(...c));
           // Nested widths keep coincident alternatives visible.
-          const radius = selectedIdx < 0 ? [0.19,0.125,0.065][idx] : 0.115;
+          const radius = selectedIdx < 0 ? [0.19,0.125][idx] : 0.115;
           for (let i=1;i<points.length;i++) {
             const a = points[i-1], b = points[i];
             const length = Math.hypot(b.x-a.x,b.z-a.z);
             if (!length) continue;
-            const estimated = rt.connector && i===1;
-            const parts = estimated ? Math.max(1,Math.ceil(length/0.75)) : 1;
-            for (let k=0;k<parts;k++) {
-              const t = (k+0.5)/parts;
-              const mesh = new THREE.Mesh(
-                new THREE.CylinderGeometry(radius,radius,length/parts*(estimated?0.6:1)+0.01,8),
-                new THREE.MeshBasicMaterial({color:rt.color, clippingPlanes:gapPlanes, clipIntersection:true})
-              );
-              mesh.rotation.order = 'YXZ';
-              mesh.rotation.set(Math.PI/2,Math.atan2(b.x-a.x,b.z-a.z),0);
-              mesh.position.set(a.x+t*(b.x-a.x),selectedIdx<0?0.23+idx*0.095:0.16,a.z+t*(b.z-a.z));
-              routesGroup.add(mesh);
-            }
+            const mesh = new THREE.Mesh(
+              new THREE.CylinderGeometry(radius,radius,length+0.01,8),
+              new THREE.MeshBasicMaterial({color:rt.color, clippingPlanes:gapPlanes, clipIntersection:true})
+            );
+            mesh.rotation.order = 'YXZ';
+            mesh.rotation.set(Math.PI/2,Math.atan2(b.x-a.x,b.z-a.z),0);
+            mesh.position.set((a.x+b.x)/2,selectedIdx<0?0.23+idx*0.095:0.16,(a.z+b.z)/2);
+            routesGroup.add(mesh);
           }
         });
       }
@@ -3112,12 +3117,17 @@
           return;
         }
         container.classList.remove('hidden');
-        if (currentRoutes[0].connector) {
-          const note = document.createElement('p');
-          note.className = 'text-xs';
-          note.textContent = 'خط‌چین اتصال تقریبی به مسیر است. امکان عبور را بررسی کنید.';
-          container.appendChild(note);
-        }
+        const first = currentRoutes[0];
+        const note = document.createElement('p');
+        note.className = 'text-xs leading-relaxed';
+        const hints = [];
+        if (currentRoutes.length===1) hints.push('فقط یک مسیر مناسب پیدا شد.');
+        if (first.departureGap>1) hints.push(`شروع مسیر حدود ${Math.round(first.departureGap)} متر از مبدأ فاصله دارد. راه دسترسی به آن ثبت نشده است.`);
+        if (first.arrivalGap>3) hints.push(`پایان مسیر حدود ${Math.round(first.arrivalGap)} متر تا مقصد فاصله دارد.`);
+        if (currentRoutes.some(r=>r.segments.some(s=>s.hw!=='footway')))
+          hints.push('امکان عبور پیاده در همهٔ بخش‌ها تأیید نشده است.');
+        note.textContent = hints.join(' ');
+        if (hints.length) container.appendChild(note);
         currentRoutes.forEach((rt, idx) => {
           const card = document.createElement('div');
           card.className = 'route-card' + (idx === activeRouteIdx ? ' active' : '');
@@ -3125,9 +3135,7 @@
 
           const turnsHtml = idx === activeRouteIdx
             ? `<div class="mt-2 pt-2 border-t space-y-1 text-[10.5px]" style="border-color: var(--border); color: var(--text-sub)">
-              ${rt.departureGap>3 ? `<div>فاصله مبدأ تا شروع مسیر ثبت‌شده حدود ${Math.round(rt.departureGap)} متر است.</div>` : ''}
               ${rt.turns.map((t, ti) => `<div>${ti + 1}. ${t.text}</div>`).join('')}
-              ${rt.arrivalGap>3 ? `<div>پایان مسیر ثبت‌شده تا مقصد حدود ${Math.round(rt.arrivalGap)} متر فاصله دارد.</div>` : ''}
                </div>
                <button class="walk-start-btn mt-2 w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
                  🚶 شروع پیاده‌روی سه‌بعدی در این مسیر
@@ -3168,11 +3176,41 @@
           showToast('شما خارج از دانشگاه هستید. لطفاً مبدأ را دستی انتخاب کنید.');
           return;
         }
-        const routes = find3Routes(oId, dId);
-        if (!routes.length) {
-          showToast('دو نقطه به یک محل روی مسیر ثبت‌شده متصل هستند. مسیر جداگانه‌ای ثبت نشده است.');
+        const origin = oId==='manual' ? manualOrigin : oId==='GPS_USER'
+          ? {id:oId,lat:gpsUserState.lat,lng:gpsUserState.lng,name_fa:'موقعیت فعلی من'}
+          : POIS.find(p=>p.id===oId);
+        const result = findWalkingRoutes(origin,POIS.find(p=>p.id===dId));
+        if (result.error) {
+          const container = document.getElementById('routes-container');
+          container.classList.remove('hidden');
+          const messages = {
+            outside:'نقطه انتخابی خارج از محدوده دانشگاه است.',
+            disconnected:'مسیر پیوسته‌ای تا مقصد پیدا نشد. مبدأ دیگری انتخاب کنید.',
+            shared:'مبدأ و مقصد به یک نقطه از شبکه می‌رسند. مسیر جداگانه‌ای ثبت نشده است.',
+            far:'مبدأ از مسیرهای ثبت‌شده دور است. مبدأ را روی یک مسیر انتخاب کنید.'
+          };
+          const note = document.createElement('p');
+          note.className = 'text-xs leading-relaxed';
+          note.textContent = messages[result.error];
+          container.appendChild(note);
+          if (result.error==='far') {
+            const {meters,coord:[lat,lng]} = result.start;
+            const button = document.createElement('button');
+            button.className = 'w-full rounded-xl bg-blue-600 text-white text-xs p-2';
+            button.textContent = `انتقال مبدأ به نزدیک‌ترین مسیر متصل به مقصد (${Math.round(meters)} متر فاصله)`;
+            button.onclick = () => {
+              if (!manualOrigin) originSel.add(new Option('مبدأ روی نقشه','manual'));
+              manualOrigin = {id:'manual',lat,lng,name_fa:'مبدأ روی نقشه'};
+              originSel.value='manual';
+              gpsBanner.classList.add('hidden');
+              computeAndShowRoutes();
+            };
+            container.appendChild(button);
+          }
+          showToast(note.textContent);
           return;
         }
+        const {routes} = result;
         currentRoutes = routes;
         activeRouteIdx = routes.length === 1 ? 0 : -1;
         render3DRoutes(currentRoutes, activeRouteIdx);
@@ -3211,7 +3249,79 @@
           lng <= CAMPUS_BOUNDS.maxLng
         );
       }
+      const walkingNetwork = prepareWalkingNetwork();
 
+      // Optional, read-only regression suite. Run runCampusRoutingTests() in
+      // the browser console. Each test has its own graph, independent of live routes.
+      window.runCampusRoutingTests = function() {
+        function check(condition,message) {
+          if (!condition) throw new Error('Routing test: '+message);
+        }
+        const report = {pairs:0,two:0,one:0,shared:0,networkEdges:walkingNetwork.length,
+          maxOverlap:0,maxDistanceRatio:0};
+        check(POIS.length===47 && GRAPH_NODES.length===560 && GRAPH_EDGES.length===643,'data size');
+        const before = JSON.stringify([POIS,GRAPH_NODES,GRAPH_EDGES,OSM_WAYS]);
+        const allowed = new Set(walkingNetwork.map(e=>edgeKey(e.u,e.v)));
+        check(allowed.size===walkingNetwork.length,'duplicate edge');
+        for (const edge of walkingNetwork) {
+          check(['footway','service','residential','tertiary','unclassified'].includes(edge.hw),'road class');
+          check(isInsideCampus(...GRAPH_NODES[edge.u]) && isInsideCampus(...GRAPH_NODES[edge.v]),'boundary');
+        }
+        for (const p of POIS) for (const q of POIS) {
+          if (p===q) continue;
+          report.pairs++;
+          const {routes,error} = findWalkingRoutes(p,q);
+          const pair = p.id+' to '+q.id;
+          if (error) {
+            check(error==='shared' && [p.id,q.id].sort().join() === 'poi-08,poi-09',pair+' '+error);
+            report.shared++;
+            continue;
+          }
+          check(routes.length===1 || routes.length===2,pair+' count');
+          if (['poi-10,poi-11','poi-14,poi-15'].includes([p.id,q.id].sort().join()))
+            check(routes.length===1,pair+' impractical alternative');
+          if (routes.length===2) {
+            report.two++;
+            const [a,b] = routes;
+            const shared = a.segments.filter(s=>b.segments.some(t=>t.key===s.key))
+              .reduce((sum,s)=>sum+s.dist,0);
+            report.maxOverlap = Math.max(report.maxOverlap,shared/Math.min(a.dist,b.dist));
+            report.maxDistanceRatio = Math.max(report.maxDistanceRatio,b.dist/a.dist);
+            check(shared<=0.85*Math.min(a.dist,b.dist),pair+' shared length');
+            check(Number.isFinite(alternativeScore(...routes)),pair+' similarity');
+            check(routes[1].dist<=routes[0].dist*1.35,pair+' detour');
+          } else report.one++;
+          for (const r of routes) {
+            check(new Set(r.path).size===r.path.length && r.dist>0,pair+' loop');
+            check(r.coords.length===r.segments.length+1,pair+' geometry');
+            let length=0;
+            r.segments.forEach((s,i)=>{
+              const a=r.path[i], b=r.path[i+1];
+              check(s.to===b && s.dist>0,pair+' continuity');
+              if (a<GRAPH_NODES.length && b<GRAPH_NODES.length) check(allowed.has(s.key),pair+' edge');
+              else check(walkingNetwork.some(e=>[s.a,s.b].every(v=>projectSegment(v,e.a,e.b).d<1e-6)),pair+' split');
+              length+=haversine(...r.coords[i],...r.coords[i+1]);
+            });
+            check(Math.abs(length-r.dist)<0.02*r.dist+0.1,pair+' distance');
+          }
+        }
+        const manual = (lat,lng)=>({id:'manual',lat,lng});
+        const library = POIS.find(p=>p.id==='poi-37');
+        check(findWalkingRoutes(manual(0,0),library).error==='outside','boundary rejection');
+        check(findWalkingRoutes(manual(35.5951,53.4271),library).error==='far','long connection');
+        const center = manual(...CAMPUS_CENTER);
+        const nearby = findWalkingRoutes(center,library).routes[0];
+        check(nearby.departureGap>0 && nearby.departureGap<=maxSnapMeters,'manual snap');
+        check(findWalkingRoutes({...center,id:'GPS_USER'},library).routes[0].dist===nearby.dist,'GPS snap');
+        const edge = walkingNetwork.find(e=>e.hw==='footway' && e.length>10);
+        const onEdge = t=>manual(...GRAPH_NODES[edge.u].map((x,i)=>x+t*(GRAPH_NODES[edge.v][i]-x)));
+        for (const t of [0.2,0.8]) {
+          const r = findWalkingRoutes(onEdge(t),onEdge(1-t)).routes[0];
+          check(Math.abs(r.dist-edge.length*0.6)<0.01,'same edge');
+        }
+        check(before===JSON.stringify([POIS,GRAPH_NODES,GRAPH_EDGES,OSM_WAYS]),'source mutation');
+        return report;
+      };
       const gpsUserState = {
         hasFix: false,
         lat: null,
@@ -3404,12 +3514,11 @@
         walkState.active = true;
         walkState.paused = false;
         walkState.route = route;
-        walkState.ptsXZ = route.path.map(n => latLngToXZ(...nodes[n]));
+        walkState.ptsXZ = route.coords.map(c=>latLngToXZ(...c));
         walkState.cumDist = [0];
         let total = 0;
         for (let i = 1; i < route.path.length; i++) {
-          const a = nodes[route.path[i-1]], b = nodes[route.path[i]];
-          total += haversine(a[0], a[1], b[0], b[1]);
+          total += route.segments[i-1].dist;
           walkState.cumDist.push(total);
         }
         walkState.totalDist = Math.max(total,0.00001);
