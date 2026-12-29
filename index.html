@@ -2451,7 +2451,34 @@
       rimLight.position.set(-140, 90, -120);
       scene.add(rimLight);
 
-      const groundMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.96, metalness: 0.0 });
+      // Map-only surface treatment. No imagery, extra lights or shadow maps.
+      function surfaceTexture(size, sample) {
+        const pixels = new Uint8Array(size*size*4);
+        for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+          const i = 4*(y*size+x);
+          const [tone,alpha] = sample((2*x+1)/size-1,(2*y+1)/size-1);
+          pixels[i] = pixels[i+1] = pixels[i+2] = tone;
+          pixels[i+3] = alpha;
+        }
+        const texture = new THREE.DataTexture(pixels,size,size,THREE.RGBAFormat);
+        texture.generateMipmaps = true;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.needsUpdate = true;
+        return texture;
+      }
+
+      // A soft field of light across the campus with subtle, stable surface grain.
+      let seed = 41;
+      const groundMap = surfaceTexture(512,(x,y) => {
+        seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+        const light = Math.max(0,1-x*x-y*y);
+        return [Math.round(233+17*light*light+light*5*seed/4294967296),255];
+      });
+      groundMap.center.set(0.5,0.5);
+      groundMap.repeat.set(1600/280,1600/280);
+      // Keep road contrast independent of the key and rim lighting on the models.
+      const groundMat = new THREE.MeshBasicMaterial({map:groundMap});
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), groundMat);
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.1;
@@ -2463,9 +2490,9 @@
 
       function buildDoubleLineRoads() {
         while (roadsGroup.children.length) roadsGroup.remove(roadsGroup.children[0]);
-        const shoulderMat = new THREE.LineBasicMaterial({ color: isDark ? 0x475569 : 0x64748b });
-        const trunkMat = new THREE.LineBasicMaterial({ color: isDark ? 0x94a3b8 : 0x334155 });
-        const fillMat = new THREE.MeshBasicMaterial({ color: isDark ? 0x0f172a : 0xffffff, side: THREE.DoubleSide });
+        const shoulderMat = new THREE.LineBasicMaterial({ color: isDark ? 0x567088 : 0x74889b });
+        const trunkMat = new THREE.LineBasicMaterial({ color: isDark ? 0x94a3b8 : 0x43566a });
+        const fillMat = new THREE.MeshBasicMaterial({ color: isDark ? 0x1c2b40 : 0xfafcff, side: THREE.DoubleSide });
 
         OSM_WAYS.forEach(w => {
           if (!w.coords || w.coords.length < 2) return;
@@ -2502,10 +2529,71 @@
         });
       }
 
+      const contactMap = surfaceTexture(128,(x,y) => {
+        const falloff = Math.max(0,1-x*x-y*y);
+        return [255, Math.round(255*falloff*falloff)];
+      });
+      const contactPlane = new THREE.PlaneGeometry(2,2);
+      const contactMat = new THREE.MeshBasicMaterial({
+        map:contactMap,color:0x101927,transparent:true,opacity:0.38,depthWrite:false
+      });
+
+      function groundModel(marker) {
+        // Find the actual lowest vertex, including nested, rotated pieces.
+        const {iconMesh,floatGroup,ringMat,discMat} = marker;
+        floatGroup.position.y = 0;
+        marker.root.updateMatrixWorld(true);
+        const point = new THREE.Vector3();
+        let bottom = Infinity;
+        const materials = new Set();
+        iconMesh.traverse(mesh => {
+          if (!mesh.isMesh) return;
+          const vertices = mesh.geometry.attributes.position;
+          for (let i=0;i<vertices.count;i++) {
+            point.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld);
+            bottom = Math.min(bottom,point.y);
+          }
+          for (const mat of [].concat(mesh.material)) materials.add(mat);
+        });
+        floatGroup.position.y = 0.035-bottom;
+        for (const mat of materials) {
+          if (!mat.isMeshStandardMaterial) continue;
+          // Preserve the artwork on labels and distinguish metal from matte paint.
+          if (!mat.map) {
+            const metal = mat.metalness>=0.45;
+            mat.roughness = THREE.MathUtils.clamp(mat.roughness,metal?0.28:0.48,metal?0.58:0.9);
+            mat.metalness = Math.min(mat.metalness,metal?0.72:0.22);
+          }
+          if (mat.emissive.getHex()!==0) mat.emissiveIntensity = Math.min(0.65,mat.emissiveIntensity*0.68);
+        }
+        ringMat.roughness = 0.78;
+        ringMat.transparent = true;
+        ringMat.depthWrite = discMat.depthWrite = false;
+        ringMat.emissiveIntensity = 0.08;
+        ringMat.opacity = 0.32;
+        discMat.opacity = 0.04;
+      }
+
+      function addContact(marker,pos) {
+        const shadow = new THREE.Mesh(contactPlane,contactMat);
+        const radius = pos.r/pos.scale;
+        shadow.rotation.x = -Math.PI/2;
+        shadow.scale.set(radius,radius*0.86,1);
+        shadow.renderOrder = -2;
+        marker.root.add(shadow);
+      }
+
       window.__updateThreeTheme = function(dark) {
-        scene.background = new THREE.Color(dark ? 0x070d1a : 0xf1f5f9);
-        groundMat.color.setHex(dark ? 0x0b1222 : 0xe9eef5);
-        hemiLight.intensity = dark ? 0.72 : 0.95;
+        scene.background = new THREE.Color(dark ? 0x0b1321 : 0xe7eff5);
+        groundMat.color.setHex(dark ? 0x111d30 : 0xdce6ec);
+        contactMat.color.setHex(dark ? 0x020614 : 0x243849);
+        contactMat.opacity = dark ? 0.72 : 0.42;
+        hemiLight.color.setHex(dark ? 0xc4d8ff : 0xf7fbff);
+        hemiLight.groundColor.setHex(dark ? 0x283952 : 0x85909b);
+        hemiLight.intensity = dark ? 0.68 : 0.86;
+        sunLight.color.setHex(dark ? 0xdceaff : 0xfff4e3);
+        sunLight.intensity = dark ? 0.72 : 0.88;
+        rimLight.intensity = dark ? 0.38 : 0.22;
         buildDoubleLineRoads();
       };
       window.__updateThreeTheme(isDark);
@@ -2589,9 +2677,11 @@
         const marker = createCampusMarker(iconType, {position:[0,0,0],includeLight:false});
         const group = marker.root;
         const isStatic = marker.data.isStatic;
+        groundModel(marker);
         const pos = fitMarker(p,group);
+        addContact(marker,pos);
         group.scale.setScalar(pos.scale);
-        group.position.set(pos.x,0.04,pos.z);
+        group.position.set(pos.x,-0.065,pos.z);
         scene.add(group);
 
         const hitMesh = new THREE.Mesh(
@@ -3657,7 +3747,130 @@
       // =========================================================================
       // Main Animation Loop & Label Projection
       // =========================================================================
+      // Test foreground markers against the sightline to the pedestrian or
+      // inspected model. Category filters retain ownership of group.visible.
+      const sightRay = new THREE.Ray();
+      const sightTarget = new THREE.Vector3();
+      const crossing = new THREE.Vector3();
+      const markerBox = new THREE.Box3();
+      const savedMaterials = new WeakMap();
+      function setObstructing(o,blocked) {
+        if (!!o.blocked===blocked) return;
+        o.blocked = blocked;
+        o.marker.iconMesh.traverse(mesh=>{
+          if (!mesh.isMesh) return;
+          for (const mat of [].concat(mesh.material)) {
+            if (!savedMaterials.has(mat)) savedMaterials.set(mat,{
+              opacity:mat.opacity,transparent:mat.transparent,depthWrite:mat.depthWrite
+            });
+            const normal = savedMaterials.get(mat);
+            if (blocked) {
+              mat.transparent = true;
+              mat.depthWrite = false;
+              mat.opacity = normal.opacity*0.09;
+            } else Object.assign(mat,normal);
+            mat.needsUpdate = true;
+          }
+        });
+      }
+
+      function updateMarkerView(sec) {
+        const focus = poiObjects.find(o=>o.poi.id===selectedPoiId && o.group.visible);
+        const tracking = avatarGroup.visible;
+        let reach = 0;
+        if (tracking || focus) {
+          if (tracking) sightTarget.copy(avatarGroup.position).y += 1.15;
+          else {
+            sightTarget.copy(focus.group.position);
+            sightTarget.y = focus.worldTop.y*0.5;
+          }
+          sightRay.origin.copy(camera.position);
+          sightRay.direction.subVectors(sightTarget,camera.position);
+          reach = sightRay.direction.length();
+          sightRay.direction.normalize();
+        }
+        for (const o of poiObjects) {
+          if (!o.group.visible) continue;
+          const {marker,poi,phase} = o;
+          const pos = POI_POS_XZ[poi.id];
+          const endpoint = currentRoutes.length && (poi.id===destSel.value || poi.id===originSel.value);
+          const accent = endpoint || (focus===o && !walkState.active);
+          const {ringMat,discMat,iconMesh} = marker;
+          ringMat.opacity = accent ? 0.94 : walkState.active ? 0.16 : 0.32;
+          ringMat.emissiveIntensity = accent ? (isDark?0.65:0.38) : 0.08;
+          discMat.opacity = accent ? 0.16 : 0.035;
+          // Only fine details move. Bases stay planted, including during inspection.
+          if (!o.isStatic) {
+            const {subFloat,subBaseY} = iconMesh.userData;
+            if (subFloat) subFloat.position.y = subBaseY +
+              (walkState.active ? 0 : 0.023*Math.sin(sec*2.15+phase));
+          }
+          markerBox.min.set(pos.x-pos.r,-0.1,pos.z-pos.r);
+          markerBox.max.set(pos.x+pos.r,o.worldTop.y,pos.z+pos.r);
+          const occludes = reach>0 && (tracking || focus!==o) &&
+            (markerBox.containsPoint(camera.position) ||
+              (sightRay.intersectBox(markerBox,crossing)!==null && crossing.distanceTo(camera.position)<reach));
+          setObstructing(o,occludes);
+        }
+      }
+
       const tempV = new THREE.Vector3();
+      function projectLabels() {
+        const w = window.innerWidth, h = window.innerHeight;
+        const occupied = [];
+        const labels = [];
+        // Protect the pedestrian and visible model silhouettes from other labels.
+        if (avatarGroup.visible) {
+          tempV.copy(avatarGroup.position).y += 1.15;
+          tempV.project(camera);
+          if (Math.abs(tempV.z)<1) {
+            const height = 3*h/(camera.position.distanceTo(avatarGroup.position)||1);
+            occupied.push({x:(1+tempV.x)*w/2,y:(1-tempV.y)*h/2,rx:height*0.4,ry:height*0.65});
+          }
+        }
+        for (const o of poiObjects) {
+          if (!o.group.visible || o.blocked) {
+            o.labelEl.style.opacity = '0';
+            continue;
+          }
+          const id = o.poi.id;
+          const priority = id===selectedPoiId && !walkState.active ? 3 :
+            currentRoutes.length && id===destSel.value ? 2 :
+            currentRoutes.length && id===originSel.value ? 1 : 0;
+          const dist = camera.position.distanceTo(o.worldTop);
+          tempV.copy(o.worldTop).project(camera);
+          if (Math.abs(tempV.z)>=1 || Math.abs(tempV.x)>1.1 || Math.abs(tempV.y)>1.2) {
+            o.labelEl.style.opacity = '0';
+            continue;
+          }
+          const sx = (1+tempV.x)*w/2, sy = (1-tempV.y)*h/2;
+          const r = POI_POS_XZ[id].r*h*camera.projectionMatrix.elements[5]/(2*Math.max(1,dist));
+          tempV.copy(o.group.position).project(camera);
+          const baseX = (1+tempV.x)*w/2, baseY = (1-tempV.y)*h/2;
+          occupied.push({owner:o,x:(sx+baseX)/2,y:(sy+baseY)/2,
+            rx:r+Math.abs(sx-baseX)/2,ry:r*0.65+Math.abs(sy-baseY)/2});
+          if (!priority && dist>(walkState.active?52:230)) {
+            o.labelEl.style.opacity = '0';
+            continue;
+          }
+          labels.push({o,priority,dist,sx,sy:sy-0.6*r});
+        }
+        labels.sort((a,b)=>b.priority-a.priority || a.dist-b.dist);
+        for (const {o,priority,dist,sx,sy} of labels) {
+          const el = o.labelEl;
+          const rx = (el.offsetWidth || 120)/2+3, ry = (el.offsetHeight || 22)/2+2;
+          const x = Math.max(rx,Math.min(w-rx,sx)), y = sy-ry;
+          if (sy<2*ry || sy>h || occupied.some(b=>b.owner!==o &&
+              Math.abs(b.x-x)<rx+b.rx && Math.abs(b.y-y)<ry+b.ry)) {
+            el.style.opacity = '0';
+            continue;
+          }
+          occupied.push({x,y,rx,ry});
+          el.style.left = `${x}px`;
+          el.style.top = `${sy}px`;
+          el.style.opacity = priority ? '1' : String(Math.max(0.52,1-dist/390));
+        }
+      }
       let lastT = performance.now();
 
       function animate(now) {
@@ -3680,7 +3893,7 @@
           updateAvatarPose(dt);
         }
 
-        // Only animate non-static glowing icons (6 specified types stay strictly static)
+        // GPS indicator animation
         const sec = now * 0.001;
         if (gpsMarkerGroup.visible) {
           const pulse = 1 + Math.sin(sec * 3.8) * 0.32;
@@ -3688,51 +3901,15 @@
           gpsPulseRing.material.opacity = Math.max(0.15, 0.72 - Math.sin(sec * 3.8) * 0.28);
           gpsCore.position.y = 0.72 + Math.sin(sec * 2.8) * 0.1;
         }
-        for (let i = 0; i < poiObjects.length; i++) {
-          const o = poiObjects[i];
-          if (!o.isStatic && o.group.visible) {
-            o.marker.update(sec,false,o.phase);
-            o.marker.floatGroup.rotation.y = Math.sin(sec*0.9+o.phase)*0.22;
-          }
-        }
-
         controls.update();
+        camera.updateMatrixWorld();
+        updateMarkerView(sec);
         updateRouteGap();
         renderer.render(scene, camera);
-
-        // Project RTL labels with distance fading
-        const w = window.innerWidth, h = window.innerHeight;
-        const occupied = [];
-        for (let i = 0; i < poiObjects.length; i++) {
-          const o = poiObjects[i];
-          if (!o.group.visible) continue;
-          const dist = camera.position.distanceTo(o.worldTop);
-          const isHl = o.poi.id === selectedPoiId;
-          if (!isHl && dist > 165) {
-            o.labelEl.style.opacity = '0';
-            continue;
-          }
-          tempV.copy(o.worldTop).project(camera);
-          if (tempV.z > 1) {
-            o.labelEl.style.opacity = '0';
-            continue;
-          }
-          const sx = (tempV.x * 0.5 + 0.5) * w;
-          const sy = (-tempV.y * 0.5 + 0.5) * h;
-          const width = o.labelWidth || (o.labelWidth = o.labelEl.offsetWidth || 120);
-          if (!isHl && occupied.some(b => Math.abs(b.x-sx)<(width+b.width)/2+4 && Math.abs(b.y-sy)<26)) {
-            o.labelEl.style.opacity = '0';
-            continue;
-          }
-          occupied.push({x:sx,y:sy,width});
-          o.labelEl.style.left = `${sx}px`;
-          o.labelEl.style.top = `${sy}px`;
-          o.labelEl.style.opacity = isHl ? '1' : String(Math.max(0.25, Math.min(1, 1.25 - dist / 150)));
-        }
+        projectLabels();
       }
 
       window.addEventListener('resize', () => {
-        poiObjects.forEach(o => o.labelWidth = 0);
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
