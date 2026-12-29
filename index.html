@@ -368,6 +368,63 @@
         width: calc(100vw - 20px);
       }
     }
+    /* Routes and directions share the sidebar's single scroll area. */
+    #sidebar { overscroll-behavior:contain; scrollbar-gutter:stable; }
+    #sidebar > header { position:sticky; top:0; z-index:2; background:var(--bg-sidebar); }
+    #poi-list { flex:none; overflow:visible; }
+    #sidebar :is(button,select,input), #walk-hud button, #inspect-card button { min-height:40px; }
+    button:focus-visible, summary:focus-visible, .poi-row:focus-visible {
+      outline:3px solid var(--accent); outline-offset:2px;
+    }
+    #sidebar-toggle[hidden], #sheet-size { display:none; }
+    #sidebar.collapsed { visibility:hidden; transition:transform .3s, visibility 0s .3s; }
+    #routes-container { scroll-margin-block-start:72px; }
+    .route-heading, .route-title { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+    .route-heading { font-size:12px; font-weight:800; }
+    .route-heading button, .compare-again { color:var(--accent); font-weight:700; font-size:12px; }
+    .route-card { display:block; width:100%; text-align:start; font-size:12px;
+      border-inline-start:5px solid var(--route); padding:10px 12px; }
+    .route-card.recommended, .route-card.active { background:var(--bg-card); border-color:var(--route); }
+    .route-card.recommended { box-shadow:inset 0 0 0 1px var(--route); }
+    .route-title { font-weight:800; font-size:13px; }
+    .route-title b { color:var(--route); }
+    .route-values { font-size:14px; font-weight:700; display:block; margin-top:4px; }
+    .route-delta { display:block; font-size:12px; color:var(--text-sub); }
+    .route-actions { display:flex; gap:8px; align-items:center; }
+    .walk-start-btn { flex:1; background:#047857; color:white; border-radius:11px; font-size:13px; font-weight:700; }
+    #routes-container details { font-size:13px; padding:6px; line-height:2; }
+    #routes-container summary { cursor:pointer; font-weight:700; padding-block:6px; }
+    #routes-container ol { list-style:decimal; padding-inline-start:22px; }
+    #walk-hud { max-height:calc(100dvh - 90px); overflow:auto; }
+    #walk-hud .walk-pill-btn { min-width:40px; font-size:12px; }
+    #walk-progress-fill { transition:none; }
+    #sidebar .poi-row { width:100%; text-align:start; }
+    @media (max-width:768px) {
+      #sidebar { height:46dvh; padding-bottom:env(safe-area-inset-bottom); }
+      #sidebar.expanded { height:78dvh; }
+      #sheet-size { display:block; font-size:12px; color:var(--accent); white-space:nowrap; }
+      #sidebar > header { padding:5px 10px; }
+      #sidebar h1 { font-size:12px; }
+      #sidebar :is(button,select,input), #inspect-card button, #walk-hud button { min-height:44px; }
+      #sidebar select, #sidebar input { font-size:16px; }
+      #top-controls { left:6px; top:7px; gap:4px; }
+      #sidebar-toggle { right:6px; top:7px; }
+      #sidebar-toggle, #top-controls button { padding:6px 8px; font-size:11px; min-height:42px; }
+      #walk-hud { top:auto; bottom:6px; left:6px; width:calc(100% - 12px); max-width:none;
+        max-height:40dvh; padding:9px 12px; }
+      #walk-hud .walk-pill-btn { padding:4px 6px; }
+      #inspect-card { max-height:36dvh; overflow:auto; }
+    }
+    @media (orientation:landscape) and (max-height:540px) {
+      #sidebar { width:42vw; height:auto; left:auto; top:8px; right:8px; bottom:8px; }
+      #sidebar.expanded { height:auto; }
+      #sheet-size { display:none; }
+      #sidebar.collapsed { transform:translateX(calc(100% + 24px)); }
+      #walk-hud { left:6px; bottom:6px; width:42vw; max-height:calc(100dvh - 64px); padding:8px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      #sidebar, .route-card, .poi-label { transition:none; }
+    }
   </style>
 </head>
 <body>
@@ -383,21 +440,22 @@
   </div>
 
   <!-- Sidebar open button when collapsed -->
-  <button id="sidebar-toggle">☰ منوی نقشه</button>
+  <button id="sidebar-toggle" aria-controls="sidebar" aria-expanded="true">☰ منوی نقشه</button>
 
   <!-- Sidebar -->
   <aside id="sidebar">
-    <div class="p-3 border-b flex items-center justify-between gap-2" style="border-color: var(--border)">
+    <header class="p-3 border-b flex items-center justify-between gap-2" style="border-color: var(--border)">
       <div>
         <h1 class="text-sm font-extrabold">مسیریاب سه‌بعدی دانشگاه سمنان</h1>
       </div>
-      <button id="sidebar-close" class="text-xs px-2.5 py-1 rounded-lg hover:bg-slate-500/20" title="بستن منو">✕</button>
-    </div>
+      <button id="sheet-size" aria-expanded="false" aria-controls="sidebar">گسترش</button>
+      <button id="sidebar-close" class="px-3" aria-label="بستن منو">✕</button>
+    </header>
 
     <!-- Routing Panel -->
     <div class="p-3 border-b space-y-2" style="border-color: var(--border)">
       <div class="flex items-center gap-2">
-        <span class="text-[11px] font-bold w-9 shrink-0" style="color: var(--text-sub)">مبدأ:</span>
+        <label for="origin-select" class="text-xs font-bold w-10 shrink-0">مبدأ</label>
         <select id="origin-select"></select>
       </div>
       <div class="flex items-center gap-1.5">
@@ -409,7 +467,7 @@
       </div>
       <div id="gps-status-banner" class="hidden text-[11px] font-semibold px-2.5 py-2 rounded-xl border leading-relaxed"></div>
       <div class="flex items-center gap-2">
-        <span class="text-[11px] font-bold w-9 shrink-0" style="color: var(--text-sub)">مقصد:</span>
+        <label for="dest-select" class="text-xs font-bold w-10 shrink-0">مقصد</label>
         <select id="dest-select"></select>
       </div>
       <div class="flex gap-1.5">
@@ -419,12 +477,12 @@
       </div>
 
       <!-- Walking route results -->
-      <div id="routes-container" class="hidden space-y-1.5 max-h-56 overflow-y-auto scroll-area pt-1"></div>
+      <section id="routes-container" aria-label="مسیرهای پیاده" class="hidden space-y-2 pt-1"></section>
     </div>
 
     <!-- Search & Filters -->
     <div class="px-3 pt-2.5 pb-1.5 space-y-2 border-b" style="border-color: var(--border)">
-      <input type="text" id="search-input" placeholder="جستجوی دانشکده، خوابگاه، تالار، سلف..." />
+      <input type="text" aria-label="جستجوی مکان" id="search-input" placeholder="جستجوی دانشکده، خوابگاه، تالار، سلف..." />
       <div id="filters" class="flex flex-wrap gap-1 pb-1"></div>
     </div>
 
@@ -477,6 +535,7 @@
       <button class="walk-pill-btn walk-speed-btn active" data-spd="1">1x</button>
       <button class="walk-pill-btn walk-speed-btn" data-spd="2">2x</button>
       <button class="walk-pill-btn walk-speed-btn" data-spd="4">4x</button>
+      <button class="walk-pill-btn walk-speed-btn" data-spd="12" title="پیش‌نمایش سریع با سرعت ۱۲ برابر">۱۲×</button>
     </div>
 
     <div class="grid grid-cols-2 gap-1.5">
@@ -494,7 +553,7 @@
     </div>
   </div>
 
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
     // =========================================================================
@@ -2422,7 +2481,11 @@
       // Three.js Renderer, Scene & Camera
       const canvas = document.getElementById('gl-canvas');
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      function displayRatio() {
+        return Math.max(1,Math.min(window.devicePixelRatio || 1,2,
+          Math.sqrt(3200000/(window.innerWidth*window.innerHeight))));
+      }
+      renderer.setPixelRatio(displayRatio());
       renderer.setSize(window.innerWidth, window.innerHeight);
 
       const scene = new THREE.Scene();
@@ -2488,19 +2551,20 @@
       const roadsGroup = new THREE.Group();
       scene.add(roadsGroup);
 
+      const shoulderMat = new THREE.LineBasicMaterial();
+      const trunkMat = new THREE.LineBasicMaterial();
+      const fillMat = new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+      // Batch ribbons and their independent border segments once for both themes.
       function buildDoubleLineRoads() {
-        while (roadsGroup.children.length) roadsGroup.remove(roadsGroup.children[0]);
-        const shoulderMat = new THREE.LineBasicMaterial({ color: isDark ? 0x567088 : 0x74889b });
-        const trunkMat = new THREE.LineBasicMaterial({ color: isDark ? 0x94a3b8 : 0x43566a });
-        const fillMat = new THREE.MeshBasicMaterial({ color: isDark ? 0x1c2b40 : 0xfafcff, side: THREE.DoubleSide });
-
+        const quadPositions=[], shoulders=[], trunks=[];
         OSM_WAYS.forEach(w => {
           if (!w.coords || w.coords.length < 2) return;
           const isTrunk = w.highway === 'trunk' || w.highway === 'trunk_link';
           const halfW = roadWidth(w.highway);
 
           const pts = w.coords.map(c => latLngToXZ(c[0], c[1]));
-          const leftPts = [], rightPts = [], quadPositions = [];
+          const outline = isTrunk ? trunks : shoulders;
+          let pl,pr;
 
           for (let i = 0; i < pts.length; i++) {
             let tx = 0, tz = 0;
@@ -2510,24 +2574,24 @@
             const nx = -tz / len, nz = tx / len;
             const lx = pts[i].x + nx * halfW, lz = pts[i].z + nz * halfW;
             const rx = pts[i].x - nx * halfW, rz = pts[i].z - nz * halfW;
-            leftPts.push(new THREE.Vector3(lx, 0.03, lz));
-            rightPts.push(new THREE.Vector3(rx, 0.03, rz));
-            if (i > 0) {
-              const pl = leftPts[i-1], pr = rightPts[i-1], cl = leftPts[i], cr = rightPts[i];
+            const cl = new THREE.Vector3(lx,0.03,lz), cr = new THREE.Vector3(rx,0.03,rz);
+            if (i>0) {
+              outline.push(pl,cl,pr,cr);
               quadPositions.push(
                 pl.x, 0.015, pl.z, pr.x, 0.015, pr.z, cl.x, 0.015, cl.z,
                 pr.x, 0.015, pr.z, cr.x, 0.015, cr.z, cl.x, 0.015, cl.z
               );
             }
+            pl=cl; pr=cr;
           }
+        });
           const qGeo = new THREE.BufferGeometry();
           qGeo.setAttribute('position', new THREE.Float32BufferAttribute(quadPositions, 3));
           roadsGroup.add(new THREE.Mesh(qGeo, fillMat));
-          const lm = isTrunk ? trunkMat : shoulderMat;
-          roadsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(leftPts), lm));
-          roadsGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(rightPts), lm));
-        });
+        roadsGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(shoulders),shoulderMat));
+        roadsGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(trunks),trunkMat));
       }
+      buildDoubleLineRoads();
 
       const contactMap = surfaceTexture(128,(x,y) => {
         const falloff = Math.max(0,1-x*x-y*y);
@@ -2594,7 +2658,9 @@
         sunLight.color.setHex(dark ? 0xdceaff : 0xfff4e3);
         sunLight.intensity = dark ? 0.72 : 0.88;
         rimLight.intensity = dark ? 0.38 : 0.22;
-        buildDoubleLineRoads();
+        shoulderMat.color.setHex(dark ? 0x567088 : 0x74889b);
+        trunkMat.color.setHex(dark ? 0x94a3b8 : 0x43566a);
+        fillMat.color.setHex(dark ? 0x1c2b40 : 0xfafcff);
       };
       window.__updateThreeTheme(isDark);
 
@@ -2750,6 +2816,7 @@
       });
 
       function updateCategoryVisibility() {
+        labelsDirty=true;
         const q = document.getElementById('search-input').value.trim().toLowerCase();
         poiObjects.forEach(obj => {
           const matchCat = activeCategory === 'all' || obj.poi.category === activeCategory;
@@ -2770,7 +2837,7 @@
           const matchQ = !q || p.name_fa.toLowerCase().includes(q) || p.category_fa.toLowerCase().includes(q);
           return matchCat && matchQ;
         }).forEach(p => {
-          const row = document.createElement('div');
+          const row = document.createElement('button');
           row.className = 'poi-row' + (selectedPoiId === p.id ? ' selected' : '');
           row.innerHTML = `
             <div class="flex items-center gap-2 min-w-0">
@@ -2795,6 +2862,7 @@
       // Smooth Camera Tweening & 3/4 Click-to-Zoom Inspection
       let camTween = null;
       function tweenCamera(targetPos, targetLook, durationMs = 700) {
+        if (reducedMotion.matches) durationMs=1;
         camTween = {
           startPos: camera.position.clone(),
           endPos: targetPos.clone(),
@@ -2809,7 +2877,9 @@
         const obj = poiObjects.find(o => o.poi.id === poiId);
         if (!obj) return;
         if (walkState.active) exitWalkMode(true);
+        resetRouteView();
         selectedPoiId = poiId;
+        invalidateLabelSizes();
         renderPoiList();
 
         const p = obj.poi;
@@ -2831,7 +2901,9 @@
       }
 
       function resetOverview() {
+        resetRouteView();
         selectedPoiId = null;
+        invalidateLabelSizes();
         renderPoiList();
         document.getElementById('inspect-card').classList.remove('show');
         poiObjects.forEach(o => o.labelEl.classList.remove('highlighted'));
@@ -2865,7 +2937,7 @@
         placing = value;
         cancel.hidden = !value;
         canvas.style.cursor = value ? 'crosshair' : '';
-        sidebar.classList.toggle('collapsed',value);
+        setPanel(!value);
       }
       document.getElementById('manual-start').onclick = () => {
         gpsRequest++;
@@ -2914,8 +2986,29 @@
 
       // Sidebar Toggle
       const sidebar = document.getElementById('sidebar');
-      document.getElementById('sidebar-close').addEventListener('click', () => sidebar.classList.add('collapsed'));
-      document.getElementById('sidebar-toggle').addEventListener('click', () => setPlacing(false));
+      const menu = document.getElementById('sidebar-toggle');
+      const sheetSize = document.getElementById('sheet-size');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      function setPanel(open) {
+        sidebar.classList.toggle('collapsed',!open);
+        sidebar.inert = !open;
+        menu.hidden = open || placing || walkState.active;
+        menu.setAttribute('aria-expanded',String(open));
+        if (routeView && !walkState.active && !placing) frameRoutes();
+      }
+      function expandSheet(expand) {
+        sidebar.classList.toggle('expanded',expand);
+        sheetSize.textContent = expand ? 'کوچک‌سازی' : 'گسترش';
+        sheetSize.setAttribute('aria-expanded',String(expand));
+      }
+      sheetSize.onclick = () => {
+        expandSheet(!sidebar.classList.contains('expanded'));
+        if (routeView) frameRoutes();
+      };
+      document.getElementById('sidebar-close').onclick = () => { setPanel(false); menu.focus(); };
+      menu.onclick = () => { setPanel(true); document.getElementById('sidebar-close').focus(); };
+      menu.hidden = true;
+      controls.addEventListener('start',()=>{ camTween=null; });
 
       // =========================================================================
       // Routing policy only. These factors express preference, not verified access.
@@ -3048,7 +3141,7 @@
             let diff = ((b2 - b1 + 540) % 360) - 180;
             if (Math.abs(diff) > 38) {
               const dir = diff > 0 ? 'به راست بپیچید' : 'به چپ بپیچید';
-              turns.push({ nodeIdx: pathNodes[i], pathIndex: i, text: `پس از ${Math.round(runDist)} متر، ${dir}` });
+              turns.push({ nodeIdx: pathNodes[i], pathIndex: i, direction:dir, text: `پس از ${Math.round(runDist)} متر، ${dir}` });
               runDist = 0;
             }
           }
@@ -3140,10 +3233,60 @@
       scene.add(routesGroup);
       let currentRoutes = [];
       let activeRouteIdx = 0;
+      let routeView = false;
+      function resetRouteView() {
+        routeView = false;
+        camera.clearViewOffset();
+        controls.maxDistance = 420;
+      }
 
+      // Center the projection on unobstructed map space, preserving picking rays.
+      function usableMap(walking=false) {
+        const w=window.innerWidth, h=window.innerHeight;
+        let left=0, right=w, bottom=h;
+        const panel = walking ? walkHud : sidebar;
+        if (walking || !sidebar.classList.contains('collapsed')) {
+          const box = panel.getBoundingClientRect();
+          // Fixed-panel offsets ignore the slide animation when the menu reopens.
+          if (box.width>w*0.65) bottom=panel.offsetTop;
+          else if (walking) left=box.right;
+          else right=panel.offsetLeft;
+        }
+        const top=Math.min(62,bottom*0.3);
+        camera.setViewOffset(w,h,(w-right-left)/2,(h-bottom-top)/2,w,h);
+        return {width:Math.max(32,right-left-44),height:Math.max(32,bottom-top-44)};
+      }
+
+      function frameRoutes() {
+        if (!currentRoutes.length || walkState.active) return;
+        routeView=true;
+        const area=usableMap();
+        const bounds=new THREE.Box3();
+        const add=(p,y)=>bounds.expandByPoint(new THREE.Vector3(p.x,y,p.z));
+        currentRoutes.forEach((route,i)=>{
+          if (activeRouteIdx>=0 && activeRouteIdx!==i) return;
+          for (const p of route.coords) add(latLngToXZ(...p),0.25);
+        });
+        for (const p of [currentRoutes[0].originPoi,currentRoutes[0].destPoi]) {
+          const marker=POI_POS_XZ[p.id];
+          add(latLngToXZ(p.lat,p.lng),0);
+          if (marker) add(marker,marker.height);
+        }
+        const look=bounds.getCenter(new THREE.Vector3());
+        const half=bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+        // Fit all corners at the nearest possible depth for this fixed pitch.
+        const tilt=0.51, up=Math.sqrt(1-tilt*tilt);
+        const focal=window.innerHeight/(2*Math.tan(camera.fov*Math.PI/360));
+        const distance=Math.max(16,half.z*tilt+half.y*up+focal*Math.max(
+          2*(half.x+2)/area.width,2*(up*half.z+tilt*half.y+2)/area.height));
+        controls.maxDistance=Math.max(420,distance+10);
+        tweenCamera(look.clone().add(new THREE.Vector3(0,up*distance,tilt*distance)),look,520);
+      }
       function clearRoutes() {
         if (walkState.active) exitWalkMode(true);
+        if (routeView) { camTween=null; resetRouteView(); }
         disposeRoutes();
+        labelsDirty=true;
         avatarGroup.visible = originSel.value === 'manual';
         if (avatarGroup.visible) {
           const q = latLngToXZ(manualOrigin.lat,manualOrigin.lng);
@@ -3176,29 +3319,90 @@
         }
       }
 
+      // Pack all tubes for a route in one mesh; retain segment ranges for progress.
+      const unitTube = new THREE.CylinderGeometry(1,1,1,8).toNonIndexed().attributes.position;
+      function routeColor(i) {
+        return isDark ? ['#60a5fa','#c4b5fd'][i] : ['#1555ca','#7541b9'][i];
+      }
       function render3DRoutes(routes, selectedIdx) {
         disposeRoutes();
         routes.forEach((rt,idx) => {
-          if (selectedIdx >= 0 && selectedIdx !== idx) return;
-          const points = rt.coords.map(c=>latLngToXZ(...c));
-          // Nested widths keep coincident alternatives visible.
-          const radius = selectedIdx < 0 ? [0.19,0.125][idx] : 0.115;
-          for (let i=1;i<points.length;i++) {
-            const a = points[i-1], b = points[i];
-            const length = Math.hypot(b.x-a.x,b.z-a.z);
-            if (!length) continue;
-            const mesh = new THREE.Mesh(
-              new THREE.CylinderGeometry(radius,radius,length+0.01,8),
-              new THREE.MeshBasicMaterial({color:rt.color, clippingPlanes:gapPlanes, clipIntersection:true})
-            );
-            mesh.rotation.order = 'YXZ';
-            mesh.rotation.set(Math.PI/2,Math.atan2(b.x-a.x,b.z-a.z),0);
-            mesh.position.set((a.x+b.x)/2,selectedIdx<0?0.23+idx*0.095:0.16,(a.z+b.z)/2);
-            routesGroup.add(mesh);
+          if (selectedIdx>=0 && selectedIdx!==idx) return;
+          const radius = selectedIdx>=0 ? 0.17 : idx===0 ? 0.20 : 0.105;
+          const elevation = selectedIdx>=0 ? 0.21 : idx===0 ? 0.24 : 0.36;
+          const vertices=new Float32Array(rt.segments.length*unitTube.count*3);
+          let offset=0;
+          for (const {a,b} of rt.segments) {
+            const len=Math.hypot(b.x-a.x,b.z-a.z) || 1;
+            const dx=(b.x-a.x)/len, dz=(b.z-a.z)/len;
+            for (let k=0;k<unitTube.count;k++) {
+              const cross=radius*unitTube.getX(k), along=(len+0.01)*unitTube.getY(k);
+              vertices[offset++]=(a.x+b.x)/2+cross*dz+along*dx;
+              vertices[offset++]=elevation-radius*unitTube.getZ(k);
+              vertices[offset++]=(a.z+b.z)/2-cross*dx+along*dz;
+            }
           }
+          const geometry=new THREE.BufferGeometry();
+          geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
+          geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(vertices.length).fill(1),3));
+          const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
+            color:routeColor(idx),vertexColors:true,clippingPlanes:gapPlanes,clipIntersection:true
+          }));
+          mesh.userData.routeIndex=idx;
+          routesGroup.add(mesh);
         });
       }
+      function tintTravelled(count) {
+        const mesh=routesGroup.children[0];
+        if (!mesh || mesh.userData.passed===count) return;
+        const colors=mesh.geometry.attributes.color;
+        colors.array.fill(1);
+        colors.array.fill(0.56,0,count*unitTube.count*3);
+        colors.needsUpdate=true;
+        mesh.userData.passed=count;
+      }
+      const updateMapTheme = window.__updateThreeTheme;
+      window.__updateThreeTheme = dark => {
+        updateMapTheme(dark);
+        for (const mesh of routesGroup.children)
+          mesh.material.color.set(routeColor(mesh.userData.routeIndex));
+        document.querySelectorAll('.route-card').forEach(el=>
+          el.style.setProperty('--route',routeColor(Number(el.dataset.index))));
+      };
 
+      const faNumber = new Intl.NumberFormat('fa-IR',{maximumFractionDigits:0});
+      const fa = n => faNumber.format(n);
+      const walkingPace=78/60; // m/s, shared by estimates and normal simulation
+      function formatDuration(seconds) {
+        const mins=Math.floor(seconds/60), secs=seconds%60;
+        if (!mins) return fa(secs)+' ثانیه';
+        return fa(mins)+' دقیقه'+(secs ? ' و '+fa(secs)+' ثانیه' : '');
+      }
+      function routeDifference(rt,first) {
+        const meters=Math.round(rt.dist)-Math.round(first.dist);
+        const seconds=Math.round(rt.dist/walkingPace)-Math.round(first.dist/walkingPace);
+        if (!meters && !seconds) return 'مسافت و زمان تقریباً برابر';
+        const time=formatDuration(Math.abs(seconds));
+        return [meters ? fa(Math.abs(meters))+' متر' : '',seconds ? time : ''].filter(Boolean).join(' و ')+
+          ((meters || seconds)>0 ? ' بیشتر' : ' کمتر');
+      }
+      function showRouteChoice(index,focus=true) {
+        if (walkState.active) exitWalkMode(true);
+        activeRouteIdx=index;
+        document.getElementById('inspect-card').classList.remove('show');
+        expandSheet(false);
+        setPanel(true);
+        render3DRoutes(currentRoutes,index);
+        renderRoutesUI();
+        frameRoutes();
+        revealResults();
+        if (focus) document.querySelector(index<0 ? '.route-card' : '.walk-start-btn')?.focus({preventScroll:true});
+      }
+      function revealResults() {
+        const panel=document.getElementById('routes-container');
+        sidebar.scrollTop+=panel.getBoundingClientRect().top-sidebar.getBoundingClientRect().top-
+          sidebar.querySelector('header').offsetHeight-6;
+      }
       function renderRoutesUI() {
         const container = document.getElementById('routes-container');
         container.innerHTML = '';
@@ -3217,42 +3421,38 @@
         if (currentRoutes.some(r=>r.segments.some(s=>s.hw!=='footway')))
           hints.push('امکان عبور پیاده در همهٔ بخش‌ها تأیید نشده است.');
         note.textContent = hints.join(' ');
-        if (hints.length) container.appendChild(note);
-        currentRoutes.forEach((rt, idx) => {
-          const card = document.createElement('div');
-          card.className = 'route-card' + (idx === activeRouteIdx ? ' active' : '');
-          card.style.borderColor = idx === activeRouteIdx ? rt.color : 'var(--border)';
-
-          const turnsHtml = idx === activeRouteIdx
-            ? `<div class="mt-2 pt-2 border-t space-y-1 text-[10.5px]" style="border-color: var(--border); color: var(--text-sub)">
-              ${rt.turns.map((t, ti) => `<div>${ti + 1}. ${t.text}</div>`).join('')}
-               </div>
-               <button class="walk-start-btn mt-2 w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
-                 🚶 شروع پیاده‌روی سه‌بعدی در این مسیر
-               </button>`
-            : '';
-
-          card.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full" style="background:${rt.color}"></span>
-                <span class="text-[11.5px] font-bold">${rt.label}</span>
-              </div>
-              <span class="text-[10.5px] font-semibold" style="color: var(--text-muted)">${Math.round(rt.dist)} متر • ~${rt.timeMin} دقیقه</span>
-            </div>
-            ${turnsHtml}
-          `;
-          card.addEventListener('click', e => {
-            if (e.target.closest('.walk-start-btn')) return;
-            if (walkState.active) exitWalkMode(true);
-            activeRouteIdx = idx;
-            render3DRoutes(currentRoutes, activeRouteIdx);
-            renderRoutesUI();
-          });
-          const startBtn = card.querySelector('.walk-start-btn');
-          if (startBtn) startBtn.addEventListener('click', () => startWalkMode(rt));
+        const heading=document.createElement('div');
+        heading.className='route-heading';
+        heading.innerHTML=`<span>${activeRouteIdx<0?'انتخاب مسیر':'مسیر انتخابی'}</span><button type="button">نمای مسیر</button>`;
+        heading.querySelector('button').onclick=frameRoutes;
+        container.appendChild(heading);
+        currentRoutes.forEach((rt,idx)=>{
+          if (activeRouteIdx>=0 && idx!==activeRouteIdx) return;
+          const chosen=idx===activeRouteIdx;
+          const card=document.createElement(chosen?'div':'button');
+          card.className='route-card'+(chosen?' active':idx===0?' recommended':'');
+          card.dataset.index=idx;
+          card.style.setProperty('--route',routeColor(idx));
+          card.innerHTML=`
+            <span class="route-title"><b>● ${rt.label}</b><span>${chosen?'انتخاب شد':'انتخاب مسیر ‹'}</span></span>
+            <span class="route-values">${fa(rt.dist)} متر · حدود ${formatDuration(Math.max(1,Math.round(rt.dist/walkingPace)))}</span>
+            ${idx ? '<span class="route-delta">'+routeDifference(rt,first)+' از مسیر پیشنهادی</span>' : ''}`;
+          if (!chosen) card.onclick=()=>showRouteChoice(idx);
           container.appendChild(card);
+          if (!chosen) return;
+          const actions=document.createElement('div');
+          actions.className='route-actions';
+          actions.innerHTML='<button class="walk-start-btn">شروع پیاده‌روی</button>'+
+            (currentRoutes.length>1?'<button class="compare-again">مقایسه دوباره</button>':'');
+          actions.querySelector('.walk-start-btn').onclick=()=>startWalkMode(rt);
+          if (currentRoutes.length>1) actions.querySelector('.compare-again').onclick=()=>showRouteChoice(-1);
+          container.appendChild(actions);
+          const details=document.createElement('details');
+          details.innerHTML='<summary>راهنمای گام‌به‌گام</summary><ol>'+
+            rt.turns.map(t=>'<li>'+t.text+'</li>').join('')+'</ol>';
+          container.appendChild(details);
         });
+        if (hints.length) container.appendChild(note);
       }
 
       function computeAndShowRoutes() {
@@ -3297,14 +3497,14 @@
             };
             container.appendChild(button);
           }
+          setPanel(true);
+          revealResults();
           showToast(note.textContent);
           return;
         }
         const {routes} = result;
         currentRoutes = routes;
-        activeRouteIdx = routes.length === 1 ? 0 : -1;
-        render3DRoutes(currentRoutes, activeRouteIdx);
-        renderRoutesUI();
+        showRouteChoice(routes.length===1 ? 0 : -1,false);
         showToast(`${routes.length} مسیر پیاده محاسبه شد`);
       }
 
@@ -3593,15 +3793,27 @@
       const walkGpsBadge = document.getElementById('walk-gps-badge');
       const walkSourceBtn = document.getElementById('walk-source-toggle');
 
+      const followCamera=new THREE.Vector3(), followLook=new THREE.Vector3();
+      const hudDistance=document.getElementById('walk-rem-dist');
+      const hudTime=document.getElementById('walk-rem-time');
+      const hudProgress=document.getElementById('walk-progress-fill');
+      const hudInstruction=document.getElementById('walk-instruction');
+      function writeChanged(el,value) {
+        if (el.textContent!==value) el.textContent=value;
+      }
+      function setSimulationBadge() {
+        walkGpsBadge.textContent=walkState.speed===12?'پیش‌نمایش سریع':'شبیه‌سازی خودکار';
+      }
       function startWalkMode(route) {
         if (!route || !route.path || route.path.length < 2) return;
         if (walkState.active) exitWalkMode(true);
         document.getElementById('inspect-card').classList.remove('show');
-        sidebar.classList.add('collapsed');
+        resetRouteView();
         gpsMarkerGroup.visible = false;
         camTween = null;
 
         walkState.active = true;
+        setPanel(false);
         walkState.paused = false;
         walkState.route = route;
         walkState.ptsXZ = route.coords.map(c=>latLngToXZ(...c));
@@ -3613,11 +3825,16 @@
         }
         walkState.totalDist = Math.max(total,0.00001);
         walkState.distAlong = 0;
-        walkState.stridePhase = 0;
+        walkState.lastDistance=0;
+        walkState.heading=null;
 
         avatarGroup.visible = true;
         walkHud.classList.add('show');
+        usableMap(true);
         walkPauseBtn.textContent = '⏸ توقف';
+        walkHud.scrollTop=0;
+        walkPauseBtn.focus({preventScroll:true});
+        setSimulationBadge();
         updateAvatarPose(0);
         showToast('حالت پیاده‌روی سه‌بعدی فعال شد!');
       }
@@ -3635,11 +3852,19 @@
           avatarGroup.position.set(q.x,0,q.z);
         }
         gpsMarkerGroup.visible = originSel.value === 'GPS_USER' && gpsUserState.hasFix;
-        sidebar.classList.remove('collapsed');
+        resetRouteView();
+        tintTravelled(0);
         walkHud.classList.remove('show');
-        walkGpsBadge.textContent = 'شبیه‌سازی خودکار';
+        setPanel(true);
+        torso.position.y=1.38;
+        legL.rotation.x=legR.rotation.x=armL.rotation.x=armR.rotation.x=0;
+        setSimulationBadge();
         walkSourceBtn.textContent = '📡 سوییچ به GPS واقعی';
-        if (!silent) resetOverview();
+        if (!silent) {
+          frameRoutes();
+          revealResults();
+          document.querySelector('.walk-start-btn')?.focus({preventScroll:true});
+        }
       }
 
       function updateAvatarPose(dt) {
@@ -3652,53 +3877,74 @@
         const pA = ptsXZ[segIdx], pB = ptsXZ[segIdx + 1];
         const x = pA.x + (pB.x - pA.x) * frac;
         const z = pA.z + (pB.z - pA.z) * frac;
-        const dx = pB.x - pA.x, dz = pB.z - pA.z;
-        const yaw = Math.atan2(dx, dz);
-
+        // Anticipate corners without cutting across them. Position stays on the polyline.
+        const ahead=Math.min(totalDist,distAlong+4);
+        let j=segIdx;
+        while (j<cumDist.length-2 && cumDist[j+1]<ahead) j++;
+        const t=(ahead-cumDist[j])/(cumDist[j+1]-cumDist[j] || 1);
+        const dx=ptsXZ[j].x+(ptsXZ[j+1].x-ptsXZ[j].x)*t-x;
+        const dz=ptsXZ[j].z+(ptsXZ[j+1].z-ptsXZ[j].z)*t-z;
+        const yaw=Math.hypot(dx,dz)>1e-6 ? Math.atan2(dx,dz) : Math.atan2(pB.x-pA.x,pB.z-pA.z);
+        const initial=walkState.heading===null;
+        const previous=walkState.heading ?? yaw;
+        const delta=Math.atan2(Math.sin(yaw-previous),Math.cos(yaw-previous));
+        walkState.heading=previous+delta*(1-Math.exp(-10*dt));
         avatarGroup.position.set(x,0,z);
-        avatarGroup.rotation.y = yaw;
-
-        if (!walkState.paused && distAlong < totalDist) {
-          walkState.stridePhase += dt * (6.5 + walkState.speed * 1.4);
-          const swing = Math.sin(walkState.stridePhase) * 0.65;
+        avatarGroup.rotation.y=walkState.heading;
+        tintTravelled(distAlong>=totalDist ? ptsXZ.length-1 : segIdx);
+        const moved=Math.abs(distAlong-walkState.lastDistance);
+        walkState.lastDistance=distAlong;
+        if (!walkState.paused && distAlong<totalDist && !reducedMotion.matches &&
+            (!walkState.useGps || moved>0)) {
+          const swing=Math.sin(distAlong*2*Math.PI/1.5)*0.54;
           legL.rotation.x = swing;
           legR.rotation.x = -swing;
           armL.rotation.x = -swing * 0.8;
           armR.rotation.x = swing * 0.8;
-          torso.position.y = 1.38 + Math.abs(Math.cos(walkState.stridePhase)) * 0.08;
-        } else {
-          legL.rotation.x = 0; legR.rotation.x = 0; armL.rotation.x = 0; armR.rotation.x = 0;
+          torso.position.y=1.38+Math.abs(swing)*0.075;
+        } else if (!walkState.paused) {
+          torso.position.y=1.38;
+          legL.rotation.x=legR.rotation.x=armL.rotation.x=armR.rotation.x=0;
         }
 
         // Third-person follow camera behind avatar
-        const fx = Math.sin(yaw), fz = Math.cos(yaw);
-        const desiredCam = new THREE.Vector3(x - fx*10 + fz*4.5, 8, z - fz*10 - fx*4.5);
-        const desiredLook = new THREE.Vector3(x + fx * 3.2, 1.5, z + fz * 3.2);
-        camera.position.lerp(desiredCam, 0.14);
-        controls.target.lerp(desiredLook, 0.16);
+        const fx=Math.sin(walkState.heading), fz=Math.cos(walkState.heading);
+        followCamera.set(x-fx*10+fz*4.5,8,z-fz*10-fx*4.5);
+        followLook.set(x+fx*2,1.1,z+fz*2);
+        camera.position.lerp(followCamera,initial ? 1 : 1-Math.exp(-7*dt));
+        controls.target.lerp(followLook,initial ? 1 : 1-Math.exp(-9*dt));
 
         // Update Live RTL HUD
         const rem = Math.max(0, totalDist - distAlong);
         const pct = Math.min(100, (distAlong / totalDist) * 100);
-        document.getElementById('walk-rem-dist').textContent = `باقی‌مانده: ${Math.round(rem)} متر`;
-        document.getElementById('walk-rem-time').textContent = `زمان: ~${Math.max(0, Math.ceil(rem / 78))} دقیقه`;
-        document.getElementById('walk-progress-fill').style.width = `${pct.toFixed(1)}%`;
+        writeChanged(hudDistance,`باقی‌مانده: ${fa(rem)} متر`);
+        writeChanged(hudTime,`زمان: ${formatDuration(Math.ceil(rem/walkingPace))}`);
+        hudProgress.style.width=pct.toFixed(2)+'%';
 
         let nextTurn = route.turns[route.turns.length - 1];
         for (let i = 0; i < route.turns.length; i++) {
           if (route.turns[i].pathIndex >= segIdx + 1) { nextTurn = route.turns[i]; break; }
         }
-        document.getElementById('walk-instruction').textContent =
-          distAlong >= totalDist ? (route.arrivalGap>3 ? 'پایان مسیر ثبت‌شده • فاصله تا مقصد: '+Math.round(route.arrivalGap)+' متر' : '✅ به مقصد رسیدید') : nextTurn.text;
+        const toTurn=Math.max(0,cumDist[nextTurn.pathIndex]-distAlong);
+        const upcoming=nextTurn.direction ? `تا ${fa(toTurn)} متر دیگر ${nextTurn.direction}` :
+          `${fa(rem)} متر تا پایان مسیر ثبت‌شده`;
+        writeChanged(hudInstruction,distAlong>=totalDist ?
+          (route.arrivalGap>3 ? 'پایان مسیر ثبت‌شده • فاصله تا مقصد: '+fa(route.arrivalGap)+' متر' : '✅ به مقصد رسیدید') : upcoming);
       }
 
       walkPauseBtn.addEventListener('click', () => {
+        if (walkState.distAlong>=walkState.totalDist && !walkState.useGps) {
+          walkState.distAlong=0;
+          walkState.heading=null;
+          walkState.paused=true;
+        }
         walkState.paused = !walkState.paused;
         walkPauseBtn.textContent = walkState.paused ? '▶ ادامه' : '⏸ توقف';
       });
       document.querySelectorAll('.walk-speed-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           walkState.speed = Number(btn.dataset.spd) || 1;
+          if (!walkState.useGps) setSimulationBadge();
           document.querySelectorAll('.walk-speed-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
         });
@@ -3729,7 +3975,7 @@
           }, () => {
             showToast('خطا در دریافت GPS — بازگشت به شبیه‌سازی');
             walkState.useGps = false;
-            walkGpsBadge.textContent = 'شبیه‌سازی خودکار';
+            setSimulationBadge();
             walkSourceBtn.textContent = '📡 سوییچ به GPS واقعی';
           }, { enableHighAccuracy: true });
         } else {
@@ -3738,7 +3984,7 @@
             walkState.gpsWatchId = null;
           }
           walkState.useGps = false;
-          walkGpsBadge.textContent = 'شبیه‌سازی خودکار';
+          setSimulationBadge();
           walkSourceBtn.textContent = '📡 سوییچ به GPS واقعی';
         }
       });
@@ -3815,7 +4061,19 @@
       }
 
       const tempV = new THREE.Vector3();
+      let labelsDirty=true;
+      const labelView=new THREE.Matrix4(), labelProjection=new THREE.Matrix4();
+      const invalidateLabelSizes=()=>{
+        for (const o of poiObjects) o.labelSize=null;
+        labelsDirty=true;
+      };
+      document.fonts?.ready.then(invalidateLabelSizes);
       function projectLabels() {
+        if (!labelsDirty && !walkState.active && labelView.equals(camera.matrixWorld) &&
+            labelProjection.equals(camera.projectionMatrix)) return;
+        labelsDirty=false;
+        labelView.copy(camera.matrixWorld);
+        labelProjection.copy(camera.projectionMatrix);
         const w = window.innerWidth, h = window.innerHeight;
         const occupied = [];
         const labels = [];
@@ -3858,7 +4116,8 @@
         labels.sort((a,b)=>b.priority-a.priority || a.dist-b.dist);
         for (const {o,priority,dist,sx,sy} of labels) {
           const el = o.labelEl;
-          const rx = (el.offsetWidth || 120)/2+3, ry = (el.offsetHeight || 22)/2+2;
+          if (!o.labelSize) o.labelSize={rx:(el.offsetWidth||120)/2+3,ry:(el.offsetHeight||22)/2+2};
+          const {rx,ry}=o.labelSize;
           const x = Math.max(rx,Math.min(w-rx,sx)), y = sy-ry;
           if (sy<2*ry || sy>h || occupied.some(b=>b.owner!==o &&
               Math.abs(b.x-x)<rx+b.rx && Math.abs(b.y-y)<ry+b.ry)) {
@@ -3871,12 +4130,17 @@
           el.style.opacity = priority ? '1' : String(Math.max(0.52,1-dist/390));
         }
       }
-      let lastT = performance.now();
+      let lastT=performance.now(), lastRender=-Infinity;
+      document.addEventListener('visibilitychange',()=>{
+        lastT=performance.now();
+        labelsDirty=true;
+      });
 
       function animate(now) {
         requestAnimationFrame(animate);
-        const dt = Math.min(0.05, (now - lastT) / 1000);
-        lastT = now;
+        if (document.hidden) { lastT=now; return; }
+        const dt=Math.max(0,Math.min(0.25,(now-lastT)/1000));
+        lastT=now;
 
         if (camTween) {
           const p = Math.min(1, (now - camTween.t0) / camTween.dur);
@@ -3888,7 +4152,8 @@
 
         if (walkState.active && walkState.route) {
           if (!walkState.useGps && !walkState.paused && walkState.distAlong < walkState.totalDist) {
-            walkState.distAlong = Math.min(walkState.totalDist, walkState.distAlong + dt * 16.5 * walkState.speed);
+            walkState.distAlong = Math.min(walkState.totalDist, walkState.distAlong + dt*walkingPace*walkState.speed);
+            if (walkState.distAlong===walkState.totalDist) walkPauseBtn.textContent='↻ دوباره';
           }
           updateAvatarPose(dt);
         }
@@ -3903,6 +4168,10 @@
         }
         controls.update();
         camera.updateMatrixWorld();
+        // Keep decorative motion at a lower refresh rate while the camera is idle.
+        if (!walkState.active && !camTween && !labelsDirty && now-lastRender<48 &&
+            labelView.equals(camera.matrixWorld) && labelProjection.equals(camera.projectionMatrix)) return;
+        lastRender=now;
         updateMarkerView(sec);
         updateRouteGap();
         renderer.render(scene, camera);
@@ -3910,9 +4179,14 @@
       }
 
       window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
+        invalidateLabelSizes();
+        camera.clearViewOffset();
+        camera.aspect=window.innerWidth/window.innerHeight;
         camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(displayRatio());
+        renderer.setSize(window.innerWidth,window.innerHeight);
+        if (walkState.active) usableMap(true);
+        else if (routeView) frameRoutes();
       });
 
       requestAnimationFrame(animate);
