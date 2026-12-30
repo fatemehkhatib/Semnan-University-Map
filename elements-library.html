@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>کتابخانه کامل المان‌های سه‌بعدی نقشه (۳۶ المان)</title>
+  <title>کتابخانه کامل المان‌های سه‌بعدی نقشه (۳۸ المان)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Vazirmatn Persian Font -->
@@ -109,10 +109,10 @@
     <div class="pointer-events-auto bg-slate-900/80 backdrop-blur-md border border-slate-700/60 rounded-2xl px-4 py-3 shadow-2xl">
       <div class="flex items-center gap-2.5">
         <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]"></span>
-        <h1 class="text-sm sm:text-base font-bold text-slate-100">کتابخانه کامل المان‌های سه‌بعدی نقشه (۳۶ المان)</h1>
+        <h1 class="text-sm sm:text-base font-bold text-slate-100">کتابخانه کامل المان‌های سه‌بعدی نقشه (۳۸ المان)</h1>
       </div>
       <p class="text-[11px] sm:text-xs text-slate-400 mt-1 leading-relaxed">
-        چیدمان ۶×۶ یکپارچه — آماده استفاده مستقیم در نقشه اصلی با تابع <code class="text-cyan-300 bg-slate-800/80 px-1.5 py-0.5 rounded text-[10px]">createCampusMarker(id)</code>
+        چیدمان ۷×۶ یکپارچه — آماده استفاده مستقیم در نقشه اصلی با تابع <code class="text-cyan-300 bg-slate-800/80 px-1.5 py-0.5 rounded text-[10px]">createCampusMarker(id)</code>
       </p>
     </div>
   </div>
@@ -124,7 +124,7 @@
       <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-semibold text-slate-200">تنظیمات و فیلتر المان‌ها</span>
         <button id="btn-reset-view" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-700/75 hover:bg-slate-600/85 text-slate-200 border border-slate-600/50 transition cursor-pointer">
-          نمای کلی ۶×۶
+          نمای کلی ۷×۶
         </button>
       </div>
 
@@ -142,11 +142,11 @@
 
       <!-- Filter Chips -->
       <div id="filter-chips" class="flex flex-wrap gap-1.5 pt-0.5">
-        <button data-filter="all" class="filter-chip active text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:bg-slate-700/80 cursor-pointer">همه (۳۶)</button>
+        <button data-filter="all" class="filter-chip active text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:bg-slate-700/80 cursor-pointer">همه (۳۸)</button>
         <button data-filter="1" class="filter-chip text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:bg-slate-700/80 cursor-pointer">گروه ۱ (۹)</button>
         <button data-filter="2" class="filter-chip text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:bg-slate-700/80 cursor-pointer">گروه ۲ (۱۶)</button>
-        <button data-filter="3" class="filter-chip text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:bg-slate-700/80 cursor-pointer">گروه ۳ (۱۱)</button>
-        <button data-filter="static" class="filter-chip text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:bg-slate-700/80 cursor-pointer">ثابت‌ها (۶)</button>
+        <button data-filter="3" class="filter-chip text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:bg-slate-700/80 cursor-pointer">گروه ۳ (۱۳)</button>
+        <button data-filter="static" class="filter-chip text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-600/60 text-slate-300 hover:bg-slate-700/80 cursor-pointer">ثابت‌ها (۸)</button>
       </div>
     </div>
 
@@ -160,20 +160,19 @@
   <div id="focus-badge" class="hidden sm:flex fixed bottom-4 left-4 z-20 items-center gap-3 bg-slate-900/78 backdrop-blur-md border border-slate-700/60 rounded-2xl px-4 py-2.5 shadow-xl pointer-events-none">
     <div class="text-xs text-slate-300">
       <span class="text-slate-400">حالت فعلی:</span>
-      <span id="focus-title" class="font-semibold text-white mr-1">نمای کلی (۳۶ المان)</span>
+      <span id="focus-title" class="font-semibold text-white mr-1">نمای کلی (۳۸ المان)</span>
     </div>
   </div>
 
   <script>
     // =========================================================
-    // 6x6 Grid Layout Helper (spacing = 4.2 units)
+    // 7x6 Grid Layout Helper (spacing = 4.2 units)
     // =========================================================
     const GRID_STEP = 4.2;
-    const COORDS = [-10.5, -6.3, -2.1, 2.1, 6.3, 10.5];
     function gridPos(index) {
-      const col = index % 6;
-      const row = Math.floor(index / 6);
-      return [COORDS[col], 0, COORDS[row]];
+      const row = Math.floor(index / 7);
+      const columns = row === 5 ? 3 : 7;
+      return [(index % 7 - (columns-1)/2)*GRID_STEP, 0, (row-2.5)*GRID_STEP];
     }
 
     // Helper: track emissive material for dynamic glow toggling
@@ -1654,59 +1653,99 @@
       return g;
     }
 
-    // 34. Culture House - Pine Tree
-    function buildCulturePine(emissiveList) {
+    // 34. Cultural and social management — two students
+    function buildStudents(emissiveList) {
       const g = new THREE.Group();
-      const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.84, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.85 }));
-      mound.position.y = 0.08;
-      g.add(mound);
-
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.48, 8), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 }));
-      trunk.position.y = 0.36;
-      trunk.castShadow = true;
-      g.add(trunk);
-
-      const leaf1Mat = trackEmissive(new THREE.MeshStandardMaterial({ color: 0x059669, emissive: 0x064e3b, emissiveIntensity: 0.28, flatShading: true }), 0.28, emissiveList);
-      const leaf2Mat = trackEmissive(new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.35, flatShading: true }), 0.35, emissiveList);
-
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.62, 7), leaf1Mat);
-      c1.position.y = 0.72;
-      c1.castShadow = true;
-      g.add(c1);
-
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.56, 7), leaf2Mat);
-      c2.position.y = 1.06;
-      c2.castShadow = true;
-      g.add(c2);
-
-      const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.48, 7), leaf1Mat);
-      c3.position.y = 1.38;
-      c3.castShadow = true;
-      g.add(c3);
+      const material = color => new THREE.MeshStandardMaterial({color, roughness:0.54, flatShading:true});
+      const ink = material(0x20243c), white = material(0xf8fafc), gold = material(0xfbbf24);
+      const badge = trackEmissive(new THREE.MeshStandardMaterial({
+        color:0xfef3c7, emissive:0xf59e0b, emissiveIntensity:0.45
+      }),0.45,emissiveList);
+      const heads = [];
+      for (const side of [-1,1]) {
+        const girl = side < 0;
+        const body = new THREE.Group();
+        body.position.x = side*0.305;
+        body.rotation.y = -side*0.16;
+        body.scale.setScalar(girl ? 0.94 : 1);
+        g.add(body);
+        const coat = material(girl ? 0x9333ea : 0x0284c7);
+        const skin = material(girl ? 0xffc299 : 0xe9a276);
+        function add(parent,geo,mat,x,y,z) {
+          const m = new THREE.Mesh(geo,mat);
+          m.position.set(x,y,z);
+          parent.add(m);
+          return m;
+        }
+        const ball = (parent,mat,x,y,z,r) => add(parent,new THREE.SphereGeometry(r,16,12),mat,x,y,z);
+        const tube = (mat,x,y,z,a,b,h) => add(body,new THREE.CylinderGeometry(a,b,h,16),mat,x,y,z);
+        for (const d of [-1,1]) {
+          tube(ink,d*0.095,0.27,0,0.081,0.069,0.41);
+          ball(body,white,d*0.095,0.075,0.04,0.092).scale.set(1,0.74,1.46);
+          tube(coat,d*0.21,0.69,0,0.073,0.058,0.37).rotation.z=d*0.15;
+          ball(body,skin,d*0.24,0.48,0,0.064);
+        }
+        tube(coat,0,girl?0.615:0.67,0,0.16, girl?0.22:0.18,girl?0.57:0.46);
+        tube(white,0,0.908,0,0.108,0.152,0.077);
+        add(body,new THREE.BoxGeometry(0.09,0.116,0.025),badge,0.067,0.742,0.17);
+        const head = new THREE.Group();
+        body.add(head);
+        head.position.y=1.125;
+        heads.push(head);
+        if (girl) {
+          ball(head,ink,0,0,-0.047,0.251).scale.y=1.17;
+          tube(ink,0,0.921,0,0.177,0.234,0.155);
+          ball(body,gold,-0.104,0.905,0.187,0.035);
+        } else {
+          ball(head,ink,0,0.115,-0.038,0.228).scale.y=0.76;
+          ball(head,ink,-0.064,0.181,0.106,0.15).scale.set(1.13,0.59,0.74);
+        }
+        ball(head,skin,0,0,0.05,0.207);
+        for (const d of [-1,1]) ball(head,ink,d*0.078,0.008,0.241,0.021).scale.y=1.4;
+        add(head,new THREE.TorusGeometry(0.048,0.009,6,12,Math.PI),ink,0,-0.05,0.24).rotation.z=Math.PI;
+      }
+      g.userData.animateDetail = t => heads.forEach((head,i) => {
+        head.rotation.y=(i ? -1 : 1)*0.14*(1+Math.sin(t*0.9));
+        head.rotation.x=0.045*Math.sin(t*1.8+i*Math.PI);
+      });
       return g;
     }
 
-    // 35. Counseling Center - Heart
-    function buildCounselingHeart(emissiveList) {
+    // 35. Swimming pool — tile coping, lane ropes and steel ladder
+    function buildPool(emissiveList) {
       const g = new THREE.Group();
-      const heartShape = new THREE.Shape();
-      heartShape.moveTo(0, 0.22);
-      heartShape.bezierCurveTo(0, 0.22, -0.06, 0.52, -0.36, 0.52);
-      heartShape.bezierCurveTo(-0.68, 0.52, -0.68, 0.08, -0.68, 0.08);
-      heartShape.bezierCurveTo(-0.68, -0.24, -0.34, -0.54, 0, -0.78);
-      heartShape.bezierCurveTo(0.34, -0.54, 0.68, -0.24, 0.68, 0.08);
-      heartShape.bezierCurveTo(0.68, 0.08, 0.68, 0.52, 0.36, 0.52);
-      heartShape.bezierCurveTo(0.06, 0.52, 0, 0.22, 0, 0.22);
-
-      const geo = new THREE.ExtrudeGeometry(heartShape, { depth: 0.28, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.08, bevelSegments: 4 });
-      geo.center();
-
-      const heartMat = trackEmissive(new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.78, roughness: 0.2, metalness: 0.15 }), 0.78, emissiveList);
-      const heart = new THREE.Mesh(geo, heartMat);
-      heart.scale.setScalar(0.95);
-      heart.position.y = 0.92;
-      heart.castShadow = true;
-      g.add(heart);
+      const tile = new THREE.MeshStandardMaterial({color:0xe0f2fe,roughness:0.32});
+      const blue = new THREE.MeshStandardMaterial({color:0x0369a1});
+      const red = new THREE.MeshStandardMaterial({color:0xf43f5e});
+      const steel = new THREE.MeshStandardMaterial({color:0xcbd5e1,metalness:0.65,roughness:0.26});
+      const water = trackEmissive(new THREE.MeshStandardMaterial({
+        color:0x22d3ee,emissive:0x0891b2,emissiveIntensity:0.48,roughness:0.18
+      }),0.48,emissiveList);
+      function add(geo,mat,x,y,z) {
+        const m = new THREE.Mesh(geo,mat);
+        m.position.set(x,y,z);
+        g.add(m);
+        return m;
+      }
+      const box = (mat,x,y,z,w,h,d) => add(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+      box(blue,0,0.165,0,1.45,0.33,1.07);
+      box(tile,0,0.335,0,1.53,0.085,1.15);
+      box(water,0,0.38,0,1.34,0.04,0.96);
+      for (const z of [-0.16,0.16]) {
+        for (let i=-5;i<=5;i++)
+          add(new THREE.CylinderGeometry(0.024,0.024,0.12,10),i%2?red:tile,i*0.12,0.409,z).rotation.z=Math.PI/2;
+      }
+      for (const x of [-0.5,-0.25]) {
+        for (const z of [0.255,0.515])
+          add(new THREE.CylinderGeometry(0.025,0.025,0.38,12),steel,x,0.56,z);
+        add(new THREE.TorusGeometry(0.13,0.025,8,18,Math.PI),steel,x,0.75,0.385).rotation.y=Math.PI/2;
+      }
+      for (const y of [0.49,0.63]) box(steel,-0.375,y,0.255,0.25,0.033,0.055);
+      const glints = [-0.32,0,0.32].map(z => box(tile,0,0.403,z,0.21,0.009,0.026));
+      g.userData.animateDetail = t => glints.forEach((m,i) => {
+        m.position.x=0.13+0.29*Math.sin(t*1.12+i*2);
+        m.scale.x=0.75+0.35*Math.cos(t*2+i);
+      });
       return g;
     }
 
@@ -1748,7 +1787,7 @@
     }
 
     // =========================================================
-    // Unified Registry: MARKER_DATA (All 36 Icons in 6x6 Grid)
+    // Unified Registry: MARKER_DATA (All 38 Icons in 7x6 Grid)
     // =========================================================
     const MARKER_DATA = [
       // Group 1 (9 original animated markers)
@@ -1789,16 +1828,18 @@
       { id: 'pe_office', group: 3, isStatic: false, title: 'اداره تربیت بدنی', subtitle: 'ساختمان با علامت توپ', accent: '#22c55e', glowRgba: 'rgba(34, 197, 94, 0.5)', pos: gridPos(30), builder: buildPEOffice },
       { id: 'central_bldg', group: 3, isStatic: false, title: 'ساختمان مرکزی', subtitle: 'سه ساختمان قرمز کنار هم', accent: '#ef4444', glowRgba: 'rgba(239, 68, 68, 0.5)', pos: gridPos(31), builder: buildCentralBuildings },
       { id: 'dorm', group: 3, isStatic: true, title: 'خوابگاه', subtitle: 'علامت تخت و خونه', accent: '#6366f1', glowRgba: 'rgba(99, 102, 241, 0.5)', pos: gridPos(32), builder: buildDormitory },
-      { id: 'culture', group: 3, isStatic: false, title: 'خانه فرهنگ', subtitle: 'درخت کاج', accent: '#10b981', glowRgba: 'rgba(16, 185, 129, 0.5)', pos: gridPos(33), builder: buildCulturePine },
-      { id: 'counseling', group: 3, isStatic: false, title: 'مرکز مشاوره', subtitle: 'قلب', accent: '#f43f5e', glowRgba: 'rgba(244, 63, 94, 0.55)', pos: gridPos(34), builder: buildCounselingHeart },
-      { id: 'metallurgy', group: 3, isStatic: false, title: 'دانشکده مهندسی مواد و متالورژی', subtitle: 'کوره داغ', accent: '#ea580c', glowRgba: 'rgba(234, 88, 12, 0.55)', pos: gridPos(35), builder: buildFurnace }
+      { id: 'social_management', group: 3, isStatic: false, title: 'مدیریت فرهنگی و اجتماعی', subtitle: 'دو دانشجو', accent: '#a855f7', glowRgba: 'rgba(168, 85, 247, 0.5)', pos: gridPos(33), builder: buildStudents },
+      { id: 'pool', group: 3, isStatic: false, title: 'استخر', subtitle: 'استخر شنا', accent: '#06b6d4', glowRgba: 'rgba(6, 182, 212, 0.5)', pos: gridPos(34), builder: buildPool },
+      { id: 'metallurgy', group: 3, isStatic: false, title: 'دانشکده مهندسی مواد و متالورژی', subtitle: 'کوره داغ', accent: '#ea580c', glowRgba: 'rgba(234, 88, 12, 0.55)', pos: gridPos(35), builder: buildFurnace },
+      { id: 'vesal', group: 3, isStatic: true, title: 'رستوران وصال', subtitle: 'قهوه و خوراکی', accent: '#d97706', glowRgba: 'rgba(217, 119, 6, 0.5)', pos: gridPos(36), builder: buildStore },
+      { id: 'tak', group: 3, isStatic: true, title: 'رستوران تاک', subtitle: 'قهوه و خوراکی', accent: '#d97706', glowRgba: 'rgba(217, 119, 6, 0.5)', pos: gridPos(37), builder: buildStore }
     ];
 
     /**
      * =========================================================
      * DEVELOPER-READY HELPER FOR YOUR MAIN NAVIGATION MAP
      * =========================================================
-     * Use this function to spawn any of the 36 markers directly
+     * Use this function to spawn any of the 38 markers directly
      * into your main Three.js campus map scene:
      *
      * Example:
@@ -1891,6 +1932,7 @@
         emissiveMats,
         update(elapsed, rotateEnabled = true, phase = 0) {
           if (data.isStatic) return;
+          if (iconMesh.userData.animateDetail) iconMesh.userData.animateDetail(elapsed + phase);
           if (rotateEnabled) floatGroup.rotation.y += 0.011;
           floatGroup.position.y = 0.22 + Math.sin(elapsed * 2.0 + phase) * 0.075;
           if (iconMesh.userData.subFloat) {
@@ -1911,7 +1953,7 @@
     let currentFilter = 'all';
     const markers = [];
 
-    const DEFAULT_CAM_POS = new THREE.Vector3(0, 21.5, 29.5);
+    const DEFAULT_CAM_POS = new THREE.Vector3(0, 24, 33);
     const DEFAULT_TARGET = new THREE.Vector3(0, 0.35, 0.6);
     let desiredCamPos = DEFAULT_CAM_POS.clone();
     let desiredTarget = DEFAULT_TARGET.clone();
@@ -1975,11 +2017,11 @@
       floor.receiveShadow = true;
       scene.add(floor);
 
-      const grid = new THREE.GridHelper(25.2, 24, 0x1e293b, 0x1e293b);
+      const grid = new THREE.GridHelper(29.4, 28, 0x1e293b, 0x1e293b);
       grid.position.y = -0.01;
       scene.add(grid);
 
-      // Build all 36 markers using createCampusMarker()
+      // Build all 38 markers using createCampusMarker()
       const labelsLayer = document.getElementById('labels-layer');
       const itemsList = document.getElementById('items-list');
 
@@ -2082,7 +2124,7 @@
       desiredTarget.copy(DEFAULT_TARGET);
       desiredCamPos.copy(DEFAULT_CAM_POS);
       isTransitioning = true;
-      document.getElementById('focus-title').textContent = 'نمای کلی (۳۶ المان)';
+      document.getElementById('focus-title').textContent = 'نمای کلی (۳۸ المان)';
       markers.forEach(m => {
         m.labelEl.classList.remove('active');
         m.btn.classList.remove('border-cyan-400/70', 'bg-slate-700/80');
